@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineVerdex — Your Cinematic Universe</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    /* ─── Particle Canvas ─── */
+    #particle-canvas {
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 0; opacity: 0.35;
+    }
+    /* ─── Hero Slideshow ─── */
+    .hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
+    .hero-slide.active { opacity: 1; }
+    /* ─── Gold line separator ─── */
+    .golden-sep {
+      width: 80px; height: 2px;
+      background: linear-gradient(90deg, var(--gold), transparent);
+      margin: 0.6rem 0 1.2rem;
+    }
+    /* ─── Featured row ─── */
+    .featured-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .featured-strip .movie-card { width: 100%; }
+    /* ─── Genre pills ─── */
+    .genre-pills {
+      display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 2rem;
+    }
+    .genre-pill {
+      padding: .4rem 1rem;
+      border-radius: 50px;
+      font-size: .78rem; font-weight: 500; letter-spacing: .06em;
+      color: var(--muted); border: 1px solid var(--border-subtle);
+      background: transparent; transition: var(--transition);
+      cursor: pointer; font-family: var(--font-body);
+    }
+    .genre-pill:hover, .genre-pill.active {
+      background: var(--gold-glow-sm); border-color: var(--border); color: var(--gold);
+    }
+    /* ─── Marquee strip ─── */
+    .marquee-wrap { overflow: hidden; padding: 1rem 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+    .marquee-track {
+      display: flex; gap: 3rem; width: max-content;
+      animation: marquee 30s linear infinite;
+      font-family: var(--font-display); font-size: .72rem;
+      letter-spacing: .2em; text-transform: uppercase; color: var(--muted);
+    }
+    @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .marquee-track .dot { color: var(--gold); }
+    /* ─── Stats bar ─── */
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 1px; background: var(--border-subtle);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius); overflow: hidden;
+      margin: 0 3rem 3rem;
+    }
+    .stats-bar-item {
+      background: var(--surface); padding: 1.5rem 2rem; text-align: center;
+    }
+    .stats-bar-value { font-family: var(--font-display); font-size: 2.2rem; color: var(--gold); }
+    .stats-bar-label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-top: .2rem; }
+    /* Top rated wide card */
+    .wide-card {
+      display: flex; gap: 1.5rem;
+      background: var(--surface); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius); overflow: hidden; cursor: pointer;
+      transition: var(--transition); position: relative;
+    }
+    .wide-card:hover { border-color: var(--border); transform: translateX(4px); }
+    .wide-card img { width: 80px; height: 120px; object-fit: cover; flex-shrink: 0; }
+    .wide-card-body { padding: 1rem; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+    .wide-card-title { font-weight: 600; color: var(--white); margin-bottom: .25rem; font-size: .95rem; }
+    .wide-card-meta  { font-size: .78rem; color: var(--muted); }
+    .wide-card-rank  {
+      position: absolute; top: 0; left: 0; bottom: 0; width: 3px;
+      background: linear-gradient(180deg, var(--gold), transparent);
+    }
+  </style>
+</head>
+<body>
+<canvas id="particle-canvas"></canvas>
+<nav class="navbar" id="navbar"></nav>
+
+<!-- ══════════════════ HERO SECTION ══════════════════ -->
+<section class="hero" id="hero">
+  <div id="hero-slides">
+    <div class="hero-slide active" id="slide-0">
+      <div class="hero-bg" style="background-image:url('https://image.tmdb.org/t/p/original/nMKdUUepR0i5zn0y1T4CejMsSyk.jpg')"></div>
+      <div class="hero-overlay"></div>
+    </div>
+  </div>
+  <div class="hero-content" id="hero-content">
+    <div class="spinner"></div>
+  </div>
+  <div class="hero-indicators" id="hero-dots"></div>
+</section>
+
+<!-- ══════════════════ MARQUEE ══════════════════ -->
+<div class="marquee-wrap">
+  <div class="marquee-track" id="marquee-track">
+    <span>Now Streaming</span><span class="dot">✦</span>
+    <span>Top Rated Films</span><span class="dot">✦</span>
+    <span>Award Winners</span><span class="dot">✦</span>
+    <span>Daily Picks</span><span class="dot">✦</span>
+    <span>New Releases</span><span class="dot">✦</span>
+    <span>Hidden Gems</span><span class="dot">✦</span>
+    <span>Classic Cinema</span><span class="dot">✦</span>
+    <span>Blockbusters</span><span class="dot">✦</span>
+    <span>Now Streaming</span><span class="dot">✦</span>
+    <span>Top Rated Films</span><span class="dot">✦</span>
+    <span>Award Winners</span><span class="dot">✦</span>
+    <span>Daily Picks</span><span class="dot">✦</span>
+    <span>New Releases</span><span class="dot">✦</span>
+    <span>Hidden Gems</span><span class="dot">✦</span>
+    <span>Classic Cinema</span><span class="dot">✦</span>
+    <span>Blockbusters</span><span class="dot">✦</span>
+  </div>
+</div>
+
+<!-- ══════════════════ STATS BAR ══════════════════ -->
+<div class="stats-bar" id="stats-bar">
+  <div class="stats-bar-item"><div class="stats-bar-value" id="stat-movies">—</div><div class="stats-bar-label">Movies</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-value" id="stat-shows">—</div><div class="stats-bar-label">TV Shows</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-value" id="stat-users">—</div><div class="stats-bar-label">Members</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-value" id="stat-reviews">—</div><div class="stats-bar-label">Reviews</div></div>
+</div>
+
+<!-- ══════════════════ DAILY RECOMMENDATION ══════════════════ -->
+<div id="daily-rec-section" class="hidden"></div>
+
+<!-- ══════════════════ TRENDING MOVIES ══════════════════ -->
+<section class="section">
+  <div class="section-header">
+    <h2 class="section-title">🔥 Trending Now</h2>
+    <a href="movies.html?sort=total_votes" class="section-link">View All →</a>
+  </div>
+  <div class="cards-row" id="trending-row">
+    <div class="page-loader"><div class="spinner"></div></div>
+  </div>
+</section>
+
+<!-- ══════════════════ GENRE FILTER + MOVIES ══════════════════ -->
+<section class="section" style="padding-top:0">
+  <div class="section-header">
+    <h2 class="section-title">🎬 Browse by Genre</h2>
+    <a href="movies.html" class="section-link">All Movies →</a>
+  </div>
+  <div class="genre-pills" id="genre-pills"></div>
+  <div class="cards-row" id="genre-movies-row">
+    <div class="page-loader"><div class="spinner"></div></div>
+  </div>
+</section>
+
+<!-- ══════════════════ TWO-COLUMN: TOP MOVIES + TV SHOWS ══════════════════ -->
+<section class="section" style="padding-top:0">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:3rem">
+    <!-- Top Rated Movies -->
+    <div>
+      <div class="section-header">
+        <h2 class="section-title">⭐ Top Rated Movies</h2>
+        <a href="movies.html?sort=avg_rating" class="section-link">More →</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.75rem" id="top-movies-list">
+        <div class="page-loader"><div class="spinner"></div></div>
+      </div>
+    </div>
+    <!-- TV Shows -->
+    <div>
+      <div class="section-header">
+        <h2 class="section-title">📺 Top TV Shows</h2>
+        <a href="tvshows.html" class="section-link">More →</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.75rem" id="top-shows-list">
+        <div class="page-loader"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ NEW RELEASES GRID ══════════════════ -->
+<section class="section" style="padding-top:0">
+  <div class="section-header">
+    <h2 class="section-title">🆕 New Releases</h2>
+    <a href="movies.html?sort=release_date" class="section-link">View All →</a>
+  </div>
+  <div class="featured-strip" id="new-releases-grid">
+    <div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div></div>
+  </div>
+</section>
+
+<hr class="gold-rule" style="margin:0 3rem">
+
+<footer class="footer" id="footer"></footer>
+
+<script src="js/api.js"></script>
+<script>
+/* ─── Particles ─────────────────────────────────────────── */
+(function() {
+  const canvas = document.getElementById('particle-canvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H, particles;
+
+  function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+
+  particles = Array.from({ length: 60 }, () => ({
+    x: Math.random() * innerWidth,
+    y: Math.random() * innerHeight,
+    r: Math.random() * 1.5 + 0.3,
+    dx: (Math.random() - .5) * .3,
+    dy: (Math.random() - .5) * .3,
+    alpha: Math.random() * .6 + .1
+  }));
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    particles.forEach(p => {
+      p.x += p.dx; p.y += p.dy;
+      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+      if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(201,168,76,${p.alpha})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ─── Hero Slideshow ────────────────────────────────────── */
+let heroMovies = [], heroIdx = 0, heroTimer;
+
+function buildHeroSlide(movie, idx) {
+  const backdrop = movie.backdrop_url || movie.poster_url || '';
+  const year     = movie.release_date ? new Date(movie.release_date).getFullYear() : '';
+  const genres   = (movie.genres || '').split(', ').slice(0,3).map(g => `<span class="genre-tag">${g}</span>`).join('');
+  return `
+    <div class="hero-slide" id="slide-${idx}">
+      <div class="hero-bg" style="background-image:url('${backdrop}')"></div>
+      <div class="hero-overlay"></div>
+    </div>`;
+}
+
+function updateHeroContent(movie) {
+  const year    = movie.release_date ? new Date(movie.release_date).getFullYear() : '';
+  const genres  = (movie.genres || '').split(', ').slice(0,3).map(g => `<span class="genre-tag">${g}</span>`).join('');
+  const rating  = parseFloat(movie.avg_rating || 0).toFixed(1);
+  document.getElementById('hero-content').innerHTML = `
+    <div class="hero-badge">✦ Featured Film</div>
+    <h1 class="hero-title">${movie.title}</h1>
+    <div class="hero-meta">
+      <span class="hero-rating">⭐ ${rating}</span>
+      <span>·</span>
+      ${year ? `<span>${year}</span><span>·</span>` : ''}
+      ${movie.runtime ? `<span>${formatRuntime(movie.runtime)}</span>` : ''}
+    </div>
+    <div class="hero-genres">${genres}</div>
+    <p class="hero-desc">${movie.synopsis || ''}</p>
+    <div class="hero-actions">
+      <a href="movie-detail.html?id=${movie.movie_id}" class="btn btn-gold">▶ View Details</a>
+      ${isLoggedIn() ? `<button class="btn btn-glass" onclick="addToWatchlist(${movie.movie_id},'movie')">+ Watchlist</button>` : ''}
+      ${movie.trailer_url ? `<a href="${movie.trailer_url}" target="_blank" class="btn btn-glass">🎞 Trailer</a>` : ''}
+    </div>`;
+}
+
+function goToSlide(idx) {
+  document.querySelectorAll('.hero-slide').forEach((s, i) => s.classList.toggle('active', i === idx));
+  document.querySelectorAll('.hero-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+  if (heroMovies[idx]) updateHeroContent(heroMovies[idx]);
+  heroIdx = idx;
+}
+
+function nextSlide() { goToSlide((heroIdx + 1) % heroMovies.length); }
+
+async function initHero() {
+  const res = await Movies.featured();
+  if (!res.success || !res.data.length) return;
+  heroMovies = res.data;
+
+  const slidesEl = document.getElementById('hero-slides');
+  const dotsEl   = document.getElementById('hero-dots');
+  slidesEl.innerHTML = heroMovies.map((m, i) => buildHeroSlide(m, i)).join('');
+  dotsEl.innerHTML   = heroMovies.map((_, i) =>
+    `<div class="hero-dot ${i===0?'active':''}" onclick="goToSlide(${i});clearInterval(heroTimer);heroTimer=setInterval(nextSlide,7000)"></div>`
+  ).join('');
+
+  goToSlide(0);
+  heroTimer = setInterval(nextSlide, 7000);
+}
+
+/* ─── Daily Recommendation ──────────────────────────────── */
+async function loadDailyRec() {
+  if (!isLoggedIn()) return;
+  const res = await Recommendations.daily();
+  if (!res.success || !res.data) return;
+  const m  = res.data;
+  const el = document.getElementById('daily-rec-section');
+  el.classList.remove('hidden');
+  el.innerHTML = `
+    <div class="daily-rec">
+      <span class="daily-rec-badge">🌟 Today's Pick</span>
+      <img class="daily-rec-poster" src="${m.movie_poster || m.poster_url || ''}" alt="${m.movie_title || m.title}"
+           onerror="this.src='https://placehold.co/90x130/141414/C9A84C?text=🎬'">
+      <div class="daily-rec-content">
+        <div class="daily-rec-label">Recommended For You</div>
+        <h2 class="daily-rec-title">${m.movie_title || m.title}</h2>
+        <p class="daily-rec-desc">${(m.movie_synopsis || m.synopsis || '').slice(0, 180)}…</p>
+        <div style="display:flex;gap:.75rem;align-items:center">
+          <span style="color:var(--gold);font-weight:600">⭐ ${parseFloat(m.movie_rating || m.avg_rating || 0).toFixed(1)}</span>
+          <span style="color:var(--muted);font-size:.8rem">${m.genres || ''}</span>
+        </div>
+      </div>
+      <div style="flex-shrink:0;display:flex;flex-direction:column;gap:.6rem">
+        <a href="movie-detail.html?id=${m.movie_id}" class="btn btn-gold">▶ Watch Now</a>
+        <button class="btn btn-glass btn-sm" onclick="addToWatchlist(${m.movie_id},'movie')">+ Watchlist</button>
+      </div>
+    </div>`;
+}
+
+/* ─── Trending Row ───────────────────────────────────────── */
+async function loadTrending() {
+  const res = await Movies.trending();
+  const el  = document.getElementById('trending-row');
+  if (!res.success) { el.innerHTML = '<p class="muted" style="padding:1rem">Failed to load.</p>'; return; }
+  el.innerHTML = res.data.map(m => movieCardHTML(m, 'movie')).join('');
+}
+
+/* ─── Genre Pills + filter ───────────────────────────────── */
+let activeGenre = null;
+async function loadGenrePills() {
+  const genres = await getGenres();
+  const el = document.getElementById('genre-pills');
+  el.innerHTML = `<button class="genre-pill active" onclick="filterGenre(null,this)">All</button>` +
+    genres.map(g => `<button class="genre-pill" onclick="filterGenre('${g.genre_name}',this)">${g.genre_name}</button>`).join('');
+  loadGenreMovies();
+}
+
+async function filterGenre(genre, btn) {
+  activeGenre = genre;
+  document.querySelectorAll('.genre-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadGenreMovies();
+}
+
+async function loadGenreMovies() {
+  const el = document.getElementById('genre-movies-row');
+  el.innerHTML = '<div class="page-loader"><div class="spinner"></div></div>';
+  const params = { limit: 12, sort: 'avg_rating' };
+  if (activeGenre) params.genre = activeGenre;
+  const res = await Movies.list(params);
+  if (!res.success) { el.innerHTML = '<p class="muted" style="padding:1rem">Failed to load.</p>'; return; }
+  el.innerHTML = res.data.map(m => movieCardHTML(m, 'movie')).join('');
+}
+
+/* ─── Top Movies Ranked List ─────────────────────────────── */
+function wideCardHTML(m, rank, type = 'movie') {
+  const id  = type === 'movie' ? m.movie_id : m.show_id;
+  const url = type === 'movie' ? `movie-detail.html?id=${id}` : `show-detail.html?id=${id}`;
+  const poster = m.poster_url || 'https://placehold.co/80x120/141414/C9A84C?text=?';
+  const year   = m.release_date ? new Date(m.release_date).getFullYear()
+               : m.first_air_date ? new Date(m.first_air_date).getFullYear() : '';
+  const seasons = m.total_seasons ? `${m.total_seasons} Seasons · ` : '';
+  return `
+    <div class="wide-card" onclick="window.location.href='${url}'">
+      <div class="wide-card-rank"></div>
+      <div style="display:flex;align-items:center;justify-content:center;width:40px;flex-shrink:0">
+        <span style="font-family:var(--font-display);font-size:1.4rem;color:var(--gold-dark)">${rank}</span>
+      </div>
+      <img src="${poster}" alt="${m.title}" onerror="this.src='https://placehold.co/80x120/141414/C9A84C?text=${encodeURIComponent(m.title)}'">
+      <div class="wide-card-body">
+        <div class="wide-card-title">${m.title}</div>
+        <div class="wide-card-meta">⭐ ${parseFloat(m.avg_rating||0).toFixed(1)} · ${seasons}${year}</div>
+      </div>
+    </div>`;
+}
+
+async function loadTopMovies() {
+  const res = await Movies.list({ limit: 6, sort: 'avg_rating', order: 'DESC' });
+  const el  = document.getElementById('top-movies-list');
+  if (!res.success) { el.innerHTML = '<p class="muted">Failed.</p>'; return; }
+  el.innerHTML = res.data.map((m, i) => wideCardHTML(m, i + 1, 'movie')).join('');
+}
+
+async function loadTopShows() {
+  const res = await Shows.list({ limit: 6, sort: 'avg_rating', order: 'DESC' });
+  const el  = document.getElementById('top-shows-list');
+  if (!res.success) { el.innerHTML = '<p class="muted">Failed.</p>'; return; }
+  el.innerHTML = res.data.map((m, i) => wideCardHTML(m, i + 1, 'show')).join('');
+}
+
+/* ─── New Releases Grid ──────────────────────────────────── */
+async function loadNewReleases() {
+  const res = await Movies.list({ limit: 4, sort: 'release_date', order: 'DESC' });
+  const el  = document.getElementById('new-releases-grid');
+  if (!res.success) { el.innerHTML = '<p class="muted">Failed.</p>'; return; }
+  el.innerHTML = res.data.map(m => movieCardHTML(m, 'movie')).join('');
+}
+
+/* ─── Stats ──────────────────────────────────────────────── */
+async function loadStats() {
+  // Count from list endpoints
+  const [mr, sr] = await Promise.all([Movies.list({ limit: 1 }), Shows.list({ limit: 1 })]);
+  if (mr.success) document.getElementById('stat-movies').textContent  = mr.pagination?.total ?? '—';
+  if (sr.success) document.getElementById('stat-shows').textContent   = sr.pagination?.total ?? '—';
+  document.getElementById('stat-users').textContent   = '1K+';
+  document.getElementById('stat-reviews').textContent = '5K+';
+}
+
+/* ─── Init ───────────────────────────────────────────────── */
+async function init() {
+  buildNav('home');
+  buildFooter();
+  await Promise.all([
+    initHero(),
+    loadTrending(),
+    loadGenrePills(),
+    loadTopMovies(),
+    loadTopShows(),
+    loadNewReleases(),
+    loadStats(),
+    loadDailyRec(),
+  ]);
+}
+
+init();
+</script>
+</body>
+</html>

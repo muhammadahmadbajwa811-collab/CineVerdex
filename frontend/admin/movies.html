@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Movies — CineVerdex Admin</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    body { background: var(--black-3); }
+    .admin-layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    .admin-sidebar {
+      background: var(--black-2); border-right: 1px solid var(--border-subtle);
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .sidebar-logo { padding: 1.5rem; border-bottom: 1px solid var(--border-subtle); }
+    .sidebar-logo h2 { font-family: var(--font-display); font-size: 1.1rem; color: var(--gold); letter-spacing: .1em; }
+    .sidebar-logo p { font-size: .72rem; color: var(--muted); }
+    .sidebar-nav { padding: 1rem 0; flex: 1; }
+    .sidebar-section { font-size: .65rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--muted-2); padding: .5rem 1.5rem; margin-top: .75rem; }
+    .nav-item { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem; font-size: .84rem; color: var(--muted); cursor: pointer; transition: var(--transition); border-left: 3px solid transparent; font-weight: 500; text-decoration: none; }
+    .nav-item:hover { color: var(--white); background: rgba(255,255,255,.03); }
+    .nav-item.active { color: var(--gold); border-left-color: var(--gold); background: var(--gold-glow-sm); }
+    .nav-item .icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .admin-main { padding: 2.5rem; overflow-y: auto; }
+    .page-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+    .page-topbar h1 { font-size: 1.5rem; color: var(--white); }
+    /* Search + filters bar */
+    .mgmt-bar { display: flex; gap: .75rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .mgmt-bar input { flex: 1; min-width: 200px; max-width: 340px; }
+    /* Table */
+    .table-wrap { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; }
+    .cv-table { width: 100%; border-collapse: collapse; }
+    .cv-table th { padding: 1rem 1.2rem; text-align: left; font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
+    .cv-table td { padding: .9rem 1.2rem; font-size: .83rem; color: var(--white-2); border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+    .cv-table tr:last-child td { border-bottom: none; }
+    .cv-table tr:hover td { background: var(--surface-2); }
+    .cv-table td img { width: 38px; height: 54px; object-fit: cover; border-radius: 4px; }
+    .cv-table td .title-cell { color: var(--white); font-weight: 500; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .action-btns { display: flex; gap: .4rem; }
+    .btn-edit   { padding: .3rem .7rem; background: var(--gold-glow-sm); border: 1px solid var(--border); color: var(--gold); border-radius: var(--radius-sm); font-size: .75rem; cursor: pointer; transition: var(--transition); }
+    .btn-edit:hover { background: var(--gold-glow); }
+    .btn-delete { padding: .3rem .7rem; background: rgba(192,64,64,.12); border: 1px solid rgba(192,64,64,.25); color: var(--red); border-radius: var(--radius-sm); font-size: .75rem; cursor: pointer; transition: var(--transition); }
+    .btn-delete:hover { background: rgba(192,64,64,.25); }
+    .pagination-bar { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-top: 1px solid var(--border-subtle); font-size: .8rem; color: var(--muted); }
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); backdrop-filter: blur(8px); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 1rem; opacity: 0; visibility: hidden; transition: var(--transition); }
+    .modal-overlay.open { opacity: 1; visibility: visible; }
+    .modal { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow); }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+    .modal-title  { font-size: 1.2rem; color: var(--gold); }
+    .modal-close  { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-3); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: var(--transition); }
+    .modal-close:hover { background: var(--red); color: var(--white); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .checkbox-group { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .cb-item { display: flex; align-items: center; gap: .3rem; padding: .3rem .7rem; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 50px; font-size: .78rem; color: var(--muted); cursor: pointer; transition: var(--transition); }
+    .cb-item input { display: none; }
+    .cb-item.checked { background: var(--gold-glow-sm); border-color: var(--border); color: var(--gold); }
+    /* Confirm dialog */
+    .confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 3000; display: flex; align-items: center; justify-content: center; display: none; }
+    .confirm-overlay.open { display: flex; }
+    .confirm-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; max-width: 380px; text-align: center; }
+    .confirm-box h3 { color: var(--white); margin-bottom: .75rem; }
+    .confirm-box p { color: var(--muted); font-size: .88rem; margin-bottom: 1.5rem; }
+  </style>
+</head>
+<body>
+<div class="admin-layout">
+
+  <!-- Sidebar -->
+  <aside class="admin-sidebar">
+    <div class="sidebar-logo"><h2>⚙️ CINEVERDEX</h2><p>Admin Control Panel</p></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+      <a href="movies.html"    class="nav-item active"><span class="icon">🎬</span> Movies</a>
+      <a href="tvshows.html"   class="nav-item"><span class="icon">📺</span> TV Shows</a>
+      <a href="users.html"     class="nav-item"><span class="icon">👥</span> Users</a>
+      <div class="sidebar-section">Content</div>
+      <a href="actors.html"    class="nav-item"><span class="icon">🎭</span> Actors</a>
+      <a href="directors.html" class="nav-item"><span class="icon">🎥</span> Directors</a>
+      <a href="genres.html"    class="nav-item"><span class="icon">🏷️</span> Genres</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="../index.html" class="nav-item" target="_blank"><span class="icon">🌐</span> View Site</a>
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <main class="admin-main">
+    <div class="page-topbar">
+      <div><h1>🎬 Movies</h1><p style="color:var(--muted);font-size:.82rem;margin-top:.2rem">Manage all movies in the database</p></div>
+      <button class="btn btn-gold" onclick="openAddModal()">+ Add Movie</button>
+    </div>
+
+    <!-- Search + filters -->
+    <div class="mgmt-bar">
+      <input type="text" class="form-control" id="search-input" placeholder="Search movies…" oninput="debouncedSearch()">
+      <select class="filter-select" id="sort-sel">
+        <option value="avg_rating">Top Rated</option>
+        <option value="release_date">Newest</option>
+        <option value="total_votes">Most Voted</option>
+        <option value="title">A–Z</option>
+      </select>
+      <select class="filter-select" id="genre-sel"><option value="">All Genres</option></select>
+      <button class="btn btn-gold btn-sm" onclick="loadMovies()">Search</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table class="cv-table">
+        <thead>
+          <tr>
+            <th>Poster</th><th>Title</th><th>Year</th><th>Rating</th>
+            <th>Votes</th><th>Runtime</th><th>Genres</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="movies-tbody">
+          <tr><td colspan="8" style="text-align:center;padding:3rem"><div class="spinner" style="margin:0 auto"></div></td></tr>
+        </tbody>
+      </table>
+      <div class="pagination-bar">
+        <span id="page-info">Loading…</span>
+        <div style="display:flex;gap:.4rem" id="pag-btns"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Add / Edit Movie Modal -->
+<div class="modal-overlay" id="movie-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modal-title">Add Movie</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Title *</label>
+        <input type="text" class="form-control" id="f-title" placeholder="Movie title">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Language</label>
+        <input type="text" class="form-control" id="f-lang" placeholder="English">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Synopsis</label>
+      <textarea class="form-control" id="f-synopsis" rows="3" placeholder="Movie description…"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Release Date</label>
+        <input type="date" class="form-control" id="f-release">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Runtime (minutes)</label>
+        <input type="number" class="form-control" id="f-runtime" placeholder="120">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Budget ($)</label>
+        <input type="number" class="form-control" id="f-budget" placeholder="50000000">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Box Office ($)</label>
+        <input type="number" class="form-control" id="f-boxoffice" placeholder="300000000">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Poster URL</label>
+      <input type="url" class="form-control" id="f-poster" placeholder="https://image.tmdb.org/…">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Backdrop URL</label>
+      <input type="url" class="form-control" id="f-backdrop" placeholder="https://image.tmdb.org/…">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Trailer URL (YouTube)</label>
+      <input type="url" class="form-control" id="f-trailer" placeholder="https://youtube.com/watch?v=…">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Genres</label>
+      <div class="checkbox-group" id="genre-checkboxes"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Director ID</label>
+        <input type="number" class="form-control" id="f-director" placeholder="1">
+      </div>
+    </div>
+    <!-- Poster Preview -->
+    <div id="poster-preview" style="margin-bottom:1rem;display:none">
+      <label class="form-label">Poster Preview</label>
+      <img id="poster-img" style="width:100px;border-radius:var(--radius-sm);border:1px solid var(--border)">
+    </div>
+    <div style="display:flex;gap:.75rem;margin-top:1.5rem">
+      <button class="btn btn-gold" id="save-btn" onclick="saveMovie()">Save Movie</button>
+      <button class="btn btn-glass" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <h3>Delete Movie?</h3>
+    <p>This will permanently remove the movie and all related reviews, watchlist entries, and recommendations.</p>
+    <div style="display:flex;gap:.75rem;justify-content:center">
+      <button class="btn btn-gold btn-sm" style="background:var(--red);border:none" id="confirm-delete-btn">Yes, Delete</button>
+      <button class="btn btn-glass btn-sm" onclick="closeConfirm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAdmin()) {}
+
+let currentPage = 1;
+const LIMIT = 15;
+let editingId = null;
+let deleteTargetId = null;
+
+/* ─── Genre checkboxes ─── */
+let allGenres = [];
+async function loadGenreCheckboxes() {
+  allGenres = await getGenres();
+  const container = document.getElementById('genre-checkboxes');
+  const genreSel  = document.getElementById('genre-sel');
+  allGenres.forEach(g => {
+    // filter dropdown
+    const o = document.createElement('option'); o.value = g.genre_name; o.textContent = g.genre_name; genreSel.appendChild(o);
+    // checkbox
+    const div = document.createElement('div');
+    div.className = 'cb-item'; div.dataset.id = g.genre_id;
+    div.innerHTML = `<input type="checkbox" value="${g.genre_id}"> ${g.genre_name}`;
+    div.onclick = () => { div.classList.toggle('checked'); div.querySelector('input').checked = div.classList.contains('checked'); };
+    container.appendChild(div);
+  });
+}
+
+function getCheckedGenres() {
+  return [...document.querySelectorAll('#genre-checkboxes .cb-item.checked')].map(d => parseInt(d.dataset.id));
+}
+
+function setCheckedGenres(ids = []) {
+  document.querySelectorAll('#genre-checkboxes .cb-item').forEach(d => {
+    const isChecked = ids.includes(parseInt(d.dataset.id));
+    d.classList.toggle('checked', isChecked);
+    d.querySelector('input').checked = isChecked;
+  });
+}
+
+/* ─── Load movies ─── */
+async function loadMovies() {
+  const tbody  = document.getElementById('movies-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:3rem"><div class="spinner" style="margin:0 auto"></div></td></tr>';
+
+  const search = document.getElementById('search-input').value.trim();
+  const sort   = document.getElementById('sort-sel').value;
+  const genre  = document.getElementById('genre-sel').value;
+
+  const params = { page: currentPage, limit: LIMIT, sort, order: 'DESC' };
+  if (search) params.search = search;
+  if (genre)  params.genre  = genre;
+
+  const res = await Movies.list(params);
+  if (!res.success) { tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:2rem">Failed to load.</td></tr>'; return; }
+
+  const { data, pagination } = res;
+  const total = pagination?.total || 0;
+  const pages = pagination?.pages || 1;
+
+  document.getElementById('page-info').textContent = `Showing ${((currentPage-1)*LIMIT)+1}–${Math.min(currentPage*LIMIT,total)} of ${total} movies`;
+
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:2rem">No movies found.</td></tr>'; return; }
+
+  tbody.innerHTML = data.map(m => {
+    const year = m.release_date ? new Date(m.release_date).getFullYear() : '—';
+    return `
+      <tr>
+        <td><img src="${m.poster_url||''}" alt="${m.title}" onerror="this.src='https://placehold.co/38x54/141414/C9A84C?text=?'"></td>
+        <td><span class="title-cell" title="${m.title}">${m.title}</span></td>
+        <td>${year}</td>
+        <td style="color:var(--gold)">⭐ ${parseFloat(m.avg_rating||0).toFixed(1)}</td>
+        <td>${(m.total_votes||0).toLocaleString()}</td>
+        <td>${m.runtime ? formatRuntime(m.runtime) : '—'}</td>
+        <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75rem;color:var(--muted)">${m.genres||'—'}</td>
+        <td>
+          <div class="action-btns">
+            <button class="btn-edit" onclick="openEditModal(${m.movie_id})">✏️ Edit</button>
+            <button class="btn-delete" onclick="confirmDelete(${m.movie_id},'${m.title.replace(/'/g,"\\'")}')">🗑️</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+
+  // Pagination
+  let pagHTML = '';
+  if (currentPage > 1) pagHTML += `<button class="page-btn" onclick="changePage(${currentPage-1})">‹</button>`;
+  for (let i = Math.max(1,currentPage-2); i <= Math.min(pages,currentPage+2); i++) {
+    pagHTML += `<button class="page-btn ${i===currentPage?'active':''}" onclick="changePage(${i})">${i}</button>`;
+  }
+  if (currentPage < pages) pagHTML += `<button class="page-btn" onclick="changePage(${currentPage+1})">›</button>`;
+  document.getElementById('pag-btns').innerHTML = pagHTML;
+}
+
+function changePage(p) { currentPage = p; loadMovies(); }
+
+/* ─── Debounced search ─── */
+let searchTimer;
+function debouncedSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(() => { currentPage = 1; loadMovies(); }, 500); }
+
+/* ─── Poster preview ─── */
+document.addEventListener('input', e => {
+  if (e.target.id === 'f-poster') {
+    const url = e.target.value.trim();
+    const preview = document.getElementById('poster-preview');
+    const img     = document.getElementById('poster-img');
+    if (url) { preview.style.display = ''; img.src = url; } else preview.style.display = 'none';
+  }
+});
+
+/* ─── Add / Edit modal ─── */
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = '➕ Add Movie';
+  document.getElementById('save-btn').textContent = 'Add Movie';
+  clearForm();
+  document.getElementById('movie-modal').classList.add('open');
+}
+
+async function openEditModal(id) {
+  editingId = id;
+  document.getElementById('modal-title').textContent = '✏️ Edit Movie';
+  document.getElementById('save-btn').textContent = 'Save Changes';
+  clearForm();
+  document.getElementById('movie-modal').classList.add('open');
+  const res = await Movies.get(id);
+  if (!res.success) { showToast('Failed to load movie.','error'); return; }
+  const m = res.data;
+  document.getElementById('f-title').value    = m.title || '';
+  document.getElementById('f-lang').value     = m.language || '';
+  document.getElementById('f-synopsis').value = m.synopsis || '';
+  document.getElementById('f-release').value  = m.release_date ? m.release_date.split('T')[0] : '';
+  document.getElementById('f-runtime').value  = m.runtime || '';
+  document.getElementById('f-budget').value   = m.budget || '';
+  document.getElementById('f-boxoffice').value= m.box_office || '';
+  document.getElementById('f-poster').value   = m.poster_url || '';
+  document.getElementById('f-backdrop').value = m.backdrop_url || '';
+  document.getElementById('f-trailer').value  = m.trailer_url || '';
+  if (m.poster_url) { document.getElementById('poster-preview').style.display=''; document.getElementById('poster-img').src=m.poster_url; }
+  setCheckedGenres((m.genres||[]).map(g => g.genre_id));
+}
+
+function clearForm() {
+  ['f-title','f-lang','f-synopsis','f-release','f-runtime','f-budget','f-boxoffice','f-poster','f-backdrop','f-trailer','f-director'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  setCheckedGenres([]);
+  document.getElementById('poster-preview').style.display = 'none';
+}
+
+function closeModal() { document.getElementById('movie-modal').classList.remove('open'); editingId = null; }
+
+async function saveMovie() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { showToast('Title is required.','error'); return; }
+
+  const data = {
+    title, language: document.getElementById('f-lang').value.trim(),
+    synopsis:    document.getElementById('f-synopsis').value.trim(),
+    release_date: document.getElementById('f-release').value || null,
+    runtime:     document.getElementById('f-runtime').value  || null,
+    budget:      document.getElementById('f-budget').value   || null,
+    box_office:  document.getElementById('f-boxoffice').value|| null,
+    poster_url:  document.getElementById('f-poster').value.trim() || null,
+    backdrop_url:document.getElementById('f-backdrop').value.trim()|| null,
+    trailer_url: document.getElementById('f-trailer').value.trim() || null,
+    director_id: document.getElementById('f-director').value || null,
+    genre_ids:   getCheckedGenres(),
+  };
+
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  const res = editingId ? await Movies.update(editingId, data) : await Movies.create(data);
+  btn.disabled = false; btn.textContent = editingId ? 'Save Changes' : 'Add Movie';
+
+  if (res.success) {
+    showToast(editingId ? 'Movie updated!' : 'Movie added!', 'success');
+    closeModal(); loadMovies();
+  } else {
+    showToast(res.message || 'Failed to save.', 'error');
+  }
+}
+
+/* ─── Delete ─── */
+function confirmDelete(id, title) {
+  deleteTargetId = id;
+  document.getElementById('confirm-overlay').classList.add('open');
+  document.getElementById('confirm-delete-btn').onclick = () => doDelete(id);
+}
+
+function closeConfirm() { document.getElementById('confirm-overlay').classList.remove('open'); deleteTargetId = null; }
+
+async function doDelete(id) {
+  const res = await Movies.delete(id);
+  closeConfirm();
+  if (res.success) { showToast('Movie deleted.','info'); loadMovies(); }
+  else showToast(res.message || 'Failed to delete.','error');
+}
+
+/* ─── Init ─── */
+async function init() {
+  if (!requireAdmin()) return;
+  await loadGenreCheckboxes();
+  await loadMovies();
+  // Auto-open add modal from URL param
+  if (new URLSearchParams(window.location.search).get('action') === 'add') openAddModal();
+}
+
+init();
+</script>
+</body>
+</html>

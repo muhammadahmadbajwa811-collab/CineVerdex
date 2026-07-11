@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .film-strip {
+      position: absolute; top: 0; left: 0; width: 60px; height: 100%;
+      background: repeating-linear-gradient(180deg,
+        var(--surface) 0px, var(--surface) 20px,
+        var(--black) 20px, var(--black) 25px);
+      opacity: .4;
+    }
+    .film-strip-right { right: 0; left: auto; }
+    .divider-text {
+      display: flex; align-items: center; gap: .75rem;
+      font-size: .75rem; color: var(--muted); margin: 1.2rem 0;
+    }
+    .divider-text::before,.divider-text::after { content:''; flex:1; height:1px; background:var(--border-subtle); }
+    .floating-movies {
+      position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+    }
+    .floating-poster {
+      position: absolute; border-radius: 8px; opacity: .12;
+      filter: blur(2px); animation: floatPoster linear infinite;
+    }
+    @keyframes floatPoster { from { transform: translateY(110vh) rotate(-5deg); } to { transform: translateY(-20vh) rotate(5deg); } }
+    .input-wrap { position: relative; }
+    .input-icon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); font-size: 1rem; pointer-events: none; }
+    .input-wrap .form-control { padding-left: 2.5rem; }
+    .show-pw { position: absolute; right: .9rem; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--muted); font-size: .9rem; background:none; border:none; }
+    .show-pw:hover { color: var(--gold); }
+    .strength-bar { height: 3px; border-radius: 2px; margin-top: .4rem; transition: all .3s; }
+    .auth-tabs { display: flex; gap: 0; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-subtle); }
+    .auth-tab { flex: 1; padding: .75rem; text-align: center; font-size: .82rem; font-weight: 600; letter-spacing: .08em; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: var(--transition); background: none; border-top: none; border-left: none; border-right: none; font-family: var(--font-body); }
+    .auth-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+  </style>
+</head>
+<body>
+<div class="auth-page">
+  <!-- Floating movie posters background -->
+  <div class="floating-movies" id="floating-movies"></div>
+  <div class="auth-bg"></div>
+  <div class="film-strip"></div>
+  <div class="film-strip film-strip-right"></div>
+
+  <div class="auth-card">
+    <div class="auth-logo">
+      <h1>CINE<span style="color:var(--white)">VERDEX</span></h1>
+      <p>Your cinematic universe awaits</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login"    onclick="showTab('login')">Sign In</button>
+      <button class="auth-tab"        id="tab-register" onclick="showTab('register')">Join Free</button>
+    </div>
+
+    <!-- ─── LOGIN FORM ─── -->
+    <div id="form-login">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉️</span>
+          <input type="email" class="form-control" id="login-email" placeholder="your@email.com" autocomplete="email">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" class="form-control" id="login-password" placeholder="••••••••" autocomplete="current-password">
+          <button class="show-pw" onclick="togglePw('login-password',this)">👁</button>
+        </div>
+      </div>
+      <button class="btn btn-gold w-full" style="justify-content:center;margin-top:.5rem" id="login-btn" onclick="doLogin()">
+        Sign In
+      </button>
+
+      <div class="divider-text">or sign in as</div>
+
+      <button class="btn btn-glass w-full" style="justify-content:center" onclick="showTab('admin')">
+        ⚙️ Admin Login
+      </button>
+    </div>
+
+    <!-- ─── REGISTER FORM ─── -->
+    <div id="form-register" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input type="text" class="form-control" id="reg-name" placeholder="John Doe">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <div class="input-wrap">
+          <span class="input-icon">@</span>
+          <input type="text" class="form-control" id="reg-username" placeholder="johndoe99">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉️</span>
+          <input type="email" class="form-control" id="reg-email" placeholder="your@email.com">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" class="form-control" id="reg-password" placeholder="••••••••" oninput="checkStrength(this.value)">
+          <button class="show-pw" onclick="togglePw('reg-password',this)">👁</button>
+        </div>
+        <div class="strength-bar" id="strength-bar" style="background:var(--surface-3)"></div>
+        <span id="strength-label" style="font-size:.72rem;color:var(--muted)"></span>
+      </div>
+      <button class="btn btn-gold w-full" style="justify-content:center;margin-top:.5rem" onclick="doRegister()">Create Account</button>
+    </div>
+
+    <!-- ─── ADMIN FORM ─── -->
+    <div id="form-admin" style="display:none">
+      <div style="text-align:center;margin-bottom:1.2rem">
+        <span style="font-size:2.5rem">⚙️</span>
+        <p style="font-size:.82rem;color:var(--muted);margin-top:.3rem">Admin Portal Access</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Admin Email</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉️</span>
+          <input type="email" class="form-control" id="admin-email" placeholder="admin@cineverdex.com" value="admin@cineverdex.com">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Admin Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" class="form-control" id="admin-password" placeholder="••••••••" value="Admin@123">
+          <button class="show-pw" onclick="togglePw('admin-password',this)">👁</button>
+        </div>
+      </div>
+      <button class="btn btn-gold w-full" style="justify-content:center;margin-top:.5rem" onclick="doAdminLogin()">Enter Admin Panel</button>
+      <div class="divider-text">or</div>
+      <button class="btn btn-glass w-full" style="justify-content:center" onclick="showTab('login')">← Back to User Login</button>
+    </div>
+
+    <!-- Quick hint -->
+    <div style="margin-top:1.5rem;padding:1rem;background:var(--surface);border-radius:var(--radius-sm);border:1px solid var(--border-subtle)">
+      <p style="font-size:.75rem;color:var(--muted);text-align:center">
+        Demo: User login — <strong style="color:var(--gold)">john@example.com</strong> / <strong style="color:var(--gold)">Password@123</strong><br>
+        Admin — <strong style="color:var(--gold)">admin@cineverdex.com</strong> / <strong style="color:var(--gold)">Admin@123</strong>
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+// Redirect if already logged in
+if (isLoggedIn()) {
+  window.location.href = isAdmin() ? '/frontend/admin/dashboard.html' : '/frontend/index.html';
+}
+
+// Floating posters background
+(function() {
+  const posters = [
+    'https://image.tmdb.org/t/p/w200/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg',
+    'https://image.tmdb.org/t/p/w200/qJ2tW6WMUDux911r6m7haRef0WH.jpg',
+    'https://image.tmdb.org/t/p/w200/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
+    'https://image.tmdb.org/t/p/w200/d5iIlFn5s0ImszYzBPb8JPIfbXD.jpg',
+    'https://image.tmdb.org/t/p/w200/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg',
+    'https://image.tmdb.org/t/p/w200/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg',
+    'https://image.tmdb.org/t/p/w200/q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg',
+    'https://image.tmdb.org/t/p/w200/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg',
+  ];
+  const container = document.getElementById('floating-movies');
+  posters.forEach((src, i) => {
+    const img = document.createElement('img');
+    img.className = 'floating-poster';
+    img.src = src;
+    img.style.cssText = `
+      width:${60 + Math.random()*60}px;
+      left:${Math.random()*95}%;
+      animation-duration:${20+Math.random()*30}s;
+      animation-delay:-${Math.random()*20}s;
+    `;
+    container.appendChild(img);
+  });
+})();
+
+function showTab(tab) {
+  ['login','register','admin'].forEach(t => {
+    document.getElementById('form-'+t).style.display = t === tab ? '' : 'none';
+  });
+  ['login','register'].forEach(t => {
+    const el = document.getElementById('tab-'+t);
+    if (el) el.classList.toggle('active', t === tab);
+  });
+}
+
+function togglePw(id, btn) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+  btn.textContent = el.type === 'password' ? '👁' : '🙈';
+}
+
+function checkStrength(pw) {
+  const bar   = document.getElementById('strength-bar');
+  const label = document.getElementById('strength-label');
+  let score = 0;
+  if (pw.length >= 8)   score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const colors = ['#C04040','#E08030','#C9A84C','#4C8A5C'];
+  const labels = ['Weak','Fair','Good','Strong'];
+  bar.style.width = `${score * 25}%`;
+  bar.style.background = colors[score-1] || 'var(--surface-3)';
+  label.textContent = score ? labels[score-1] : '';
+  label.style.color = colors[score-1] || 'var(--muted)';
+}
+
+async function doLogin() {
+  const email    = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) { showToast('Please fill all fields.','error'); return; }
+
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+
+  const res = await Auth.login({ email, password });
+  if (res.success) {
+    setAuth(res.token, res.user);
+    showToast(`Welcome back, ${res.user.full_name}! 🎬`,'success');
+    setTimeout(() => {
+      const redirect = sessionStorage.getItem('cv_redirect');
+      sessionStorage.removeItem('cv_redirect');
+      window.location.href = redirect || '/frontend/index.html';
+    }, 800);
+  } else {
+    showToast(res.message || 'Login failed.','error');
+    btn.disabled = false; btn.textContent = 'Sign In';
+  }
+}
+
+async function doRegister() {
+  const full_name = document.getElementById('reg-name').value.trim();
+  const username  = document.getElementById('reg-username').value.trim();
+  const email     = document.getElementById('reg-email').value.trim();
+  const password  = document.getElementById('reg-password').value;
+  if (!username || !email || !password) { showToast('Please fill all required fields.','error'); return; }
+
+  const res = await Auth.register({ username, email, password, full_name });
+  if (res.success) {
+    setAuth(res.token, res.user);
+    showToast('Account created! Welcome to CineVerdex 🎬','success');
+    setTimeout(() => window.location.href = '/frontend/index.html', 800);
+  } else {
+    showToast(res.message || 'Registration failed.','error');
+  }
+}
+
+async function doAdminLogin() {
+  const email    = document.getElementById('admin-email').value.trim();
+  const password = document.getElementById('admin-password').value;
+  if (!email || !password) { showToast('Please fill all fields.','error'); return; }
+
+  const res = await Auth.adminLogin({ email, password });
+  if (res.success) {
+    setAuth(res.token, res.user);
+    showToast(`Welcome, Admin ${res.user.full_name}! ⚙️`,'success');
+    setTimeout(() => window.location.href = '/frontend/admin/dashboard.html', 800);
+  } else {
+    showToast(res.message || 'Admin login failed.','error');
+  }
+}
+
+// Enter key
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('form-login').style.display !== 'none')  doLogin();
+    if (document.getElementById('form-register').style.display !== 'none') doRegister();
+    if (document.getElementById('form-admin').style.display !== 'none')  doAdminLogin();
+  }
+});
+</script>
+</body>
+</html>

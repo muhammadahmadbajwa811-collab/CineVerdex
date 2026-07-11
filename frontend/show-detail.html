@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TV Show — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .detail-content { padding: 3rem; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-bottom: 2.5rem; }
+    .info-block h4 { color: var(--gold); font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; margin-bottom: .4rem; font-family: var(--font-body); }
+    .info-block p  { color: var(--white-2); font-size: .9rem; }
+    .episode-badge {
+      display: inline-flex; align-items: center; gap: .5rem;
+      padding: .4rem 1rem; background: var(--gold-glow-sm);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      font-size: .82rem; color: var(--gold);
+    }
+    .star-btn { font-size: 1.6rem; cursor: pointer; color: var(--muted-2); transition: var(--transition); background: none; border: none; }
+    .star-btn.on { color: var(--gold); }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+
+<div class="detail-hero" id="detail-hero">
+  <div class="detail-backdrop" id="detail-backdrop"></div>
+  <div class="detail-hero-overlay"></div>
+  <div class="detail-layout" id="detail-layout">
+    <div class="page-loader"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<div class="detail-content">
+  <div class="detail-tabs" id="detail-tabs" style="display:none">
+    <button class="detail-tab active" onclick="switchTab('overview',this)">Overview</button>
+    <button class="detail-tab" onclick="switchTab('reviews',this)">Reviews</button>
+  </div>
+  <div class="tab-panel active" id="tab-overview"><div id="overview-content"></div></div>
+  <div class="tab-panel" id="tab-reviews"><div id="reviews-section"></div></div>
+</div>
+
+<footer class="footer" id="footer"></footer>
+
+<script src="js/api.js"></script>
+<script>
+const showId = new URLSearchParams(window.location.search).get('id');
+let selectedRating = 0;
+if (!showId) window.location.href = 'tvshows.html';
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.detail-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function loadShow() {
+  const res = await Shows.get(showId);
+  if (!res.success) { document.getElementById('detail-layout').innerHTML = '<p class="muted" style="padding:2rem">Show not found.</p>'; return; }
+
+  const s = res.data;
+  document.title = `${s.title} — CineVerdex`;
+  document.getElementById('detail-backdrop').style.backgroundImage = `url('${s.backdrop_url || s.poster_url || ''}')`;
+
+  const year   = s.first_air_date ? new Date(s.first_air_date).getFullYear() : '';
+  const rating = parseFloat(s.avg_rating || 0).toFixed(1);
+  const genres = (s.genres || []).map(g => `<span class="genre-tag">${g.genre_name||g}</span>`).join('');
+
+  document.getElementById('detail-layout').innerHTML = `
+    <img class="detail-poster" src="${s.poster_url||''}" alt="${s.title}"
+         onerror="this.src='https://placehold.co/240x360/141414/C9A84C?text=${encodeURIComponent(s.title)}'">
+    <div class="detail-info">
+      <div class="hero-genres" style="margin-bottom:.75rem">${genres}</div>
+      <h1 class="detail-title">${s.title}</h1>
+      <div class="detail-tagline">TV Series · ${year}</div>
+      <div class="detail-stats">
+        <div class="detail-stat"><span class="value">⭐ ${rating}</span><span class="label">Rating</span></div>
+        <div class="detail-stat"><span class="value">${s.total_seasons||0}</span><span class="label">Seasons</span></div>
+        <div class="detail-stat"><span class="value">${s.num_episodes||0}</span><span class="label">Episodes</span></div>
+        <div class="detail-stat"><span class="value">${s.avg_episode_runtime||'?'}m</span><span class="label">Ep. Length</span></div>
+      </div>
+      <p style="color:var(--white-2);font-size:.95rem;line-height:1.75;max-width:580px;margin-bottom:1.5rem">${s.synopsis||''}</p>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+        ${isLoggedIn() ? `<button class="btn btn-gold" onclick="addToWatchlist(${s.show_id},'show')">+ Add to Watchlist</button>` : ''}
+        <a href="tvshows.html" class="btn btn-glass">← Back</a>
+      </div>
+    </div>`;
+
+  document.getElementById('detail-tabs').style.display = 'flex';
+
+  // Overview
+  document.getElementById('overview-content').innerHTML = `
+    <div class="info-grid">
+      <div>
+        <div class="info-block" style="margin-bottom:1.5rem"><h4>Synopsis</h4><p style="line-height:1.8">${s.synopsis||'N/A'}</p></div>
+        <div class="info-block" style="margin-bottom:1.5rem"><h4>First Aired</h4><p>${formatDate(s.first_air_date)}</p></div>
+        <div class="info-block"><h4>Latest Episode</h4><p>${s.latest_episode||'—'}</p></div>
+      </div>
+      <div>
+        <div class="info-block" style="margin-bottom:1.5rem"><h4>Total Seasons</h4><p>${s.total_seasons||'—'}</p></div>
+        <div class="info-block" style="margin-bottom:1.5rem"><h4>Total Episodes</h4><p>${s.num_episodes||'—'}</p></div>
+        <div class="info-block"><h4>Avg. Episode Length</h4><p>${s.avg_episode_runtime ? s.avg_episode_runtime + ' minutes' : '—'}</p></div>
+      </div>
+    </div>`;
+
+  // Reviews
+  const reviews = s.reviews || [];
+  let html = '';
+  if (isLoggedIn()) {
+    html += `
+      <div class="write-review">
+        <h3 style="color:var(--white);margin-bottom:1rem;font-family:var(--font-display)">✍️ Write a Review</h3>
+        <div style="display:flex;gap:.4rem;margin-bottom:.75rem" id="star-row">
+          ${[1,2,3,4,5].map(i => `<button class="star-btn" data-val="${i}" onclick="setRating(${i})">★</button>`).join('')}
+        </div>
+        <textarea class="form-control" id="review-content" placeholder="Your thoughts on this show…" rows="4"></textarea>
+        <div style="display:flex;gap:.75rem;align-items:center;margin-top:.75rem">
+          <label style="display:flex;align-items:center;gap:.4rem;font-size:.82rem;color:var(--muted);cursor:pointer">
+            <input type="checkbox" id="spoiler-check"> Contains spoilers
+          </label>
+          <button class="btn btn-gold btn-sm" onclick="submitReview()">Submit</button>
+        </div>
+      </div>`;
+  }
+  html += `<h3 style="color:var(--white);margin-bottom:1rem;font-family:var(--font-display)">${reviews.length} Review${reviews.length!==1?'s':''}</h3>`;
+  if (!reviews.length) html += '<p class="muted">No reviews yet.</p>';
+  else html += reviews.map(r => `
+    <div class="review-card">
+      <div class="review-header">
+        <img class="review-avatar" src="${r.profile_picture}" alt="${r.username}" onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${r.username}'">
+        <div>
+          <div class="review-user">${r.username}</div>
+          <div style="display:flex;align-items:center;gap:.5rem"><span style="color:var(--gold)">★ ${parseFloat(r.rating).toFixed(1)}</span><span class="review-date">${timeAgo(r.created_at)}</span></div>
+        </div>
+      </div>
+      ${r.contains_spoilers ? '<div class="review-spoiler">⚠️ Spoilers</div>' : ''}
+      <p class="review-content">${r.content||''}</p>
+    </div>`).join('');
+  document.getElementById('reviews-section').innerHTML = html;
+}
+
+function setRating(val) {
+  selectedRating = val;
+  document.querySelectorAll('.star-btn').forEach(b => b.classList.toggle('on', parseInt(b.dataset.val) <= val));
+}
+
+async function submitReview() {
+  if (!selectedRating) { showToast('Please select a rating.','error'); return; }
+  const res = await Reviews.create({ show_id: parseInt(showId), rating: selectedRating, content: document.getElementById('review-content').value.trim(), contains_spoilers: document.getElementById('spoiler-check').checked });
+  if (res.success) { showToast('Review submitted!','success'); setTimeout(() => location.reload(), 1200); }
+  else showToast(res.message || 'Failed.','error');
+}
+
+async function init() {
+  buildNav('tvshows');
+  buildFooter();
+  await loadShow();
+}
+init();
+</script>
+</body>
+</html>

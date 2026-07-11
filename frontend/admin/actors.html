@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Actors — CineVerdex Admin</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    body { background: var(--black-3); }
+    .admin-layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    .admin-sidebar { background: var(--black-2); border-right: 1px solid var(--border-subtle); position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; }
+    .sidebar-logo { padding: 1.5rem; border-bottom: 1px solid var(--border-subtle); }
+    .sidebar-logo h2 { font-family: var(--font-display); font-size: 1.1rem; color: var(--gold); letter-spacing: .1em; }
+    .sidebar-logo p  { font-size: .72rem; color: var(--muted); }
+    .sidebar-nav { padding: 1rem 0; flex: 1; }
+    .sidebar-section { font-size: .65rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--muted-2); padding: .5rem 1.5rem; margin-top: .75rem; }
+    .nav-item { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem; font-size: .84rem; color: var(--muted); cursor: pointer; transition: var(--transition); border-left: 3px solid transparent; font-weight: 500; text-decoration: none; }
+    .nav-item:hover { color: var(--white); background: rgba(255,255,255,.03); }
+    .nav-item.active { color: var(--gold); border-left-color: var(--gold); background: var(--gold-glow-sm); }
+    .nav-item .icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .admin-main { padding: 2.5rem; }
+    .page-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+    .actors-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 1rem; }
+    .actor-card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius); padding: 1.2rem; text-align: center; transition: var(--transition); }
+    .actor-card:hover { border-color: var(--border); transform: translateY(-2px); }
+    .actor-card img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); margin: 0 auto .75rem; }
+    .actor-card .name { font-weight: 600; color: var(--white); margin-bottom: .2rem; font-size: .9rem; }
+    .actor-card .nat  { font-size: .75rem; color: var(--muted); margin-bottom: .3rem; }
+    .actor-card .awards { font-size: .72rem; color: var(--gold); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); backdrop-filter: blur(8px); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 1rem; opacity: 0; visibility: hidden; transition: var(--transition); }
+    .modal-overlay.open { opacity: 1; visibility: visible; }
+    .modal { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+    .modal-title { font-size: 1.2rem; color: var(--gold); }
+    .modal-close { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-3); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: var(--transition); }
+    .modal-close:hover { background: var(--red); color: var(--white); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  </style>
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <div class="sidebar-logo"><h2>⚙️ CINEVERDEX</h2><p>Admin Control Panel</p></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+      <a href="movies.html"    class="nav-item"><span class="icon">🎬</span> Movies</a>
+      <a href="tvshows.html"   class="nav-item"><span class="icon">📺</span> TV Shows</a>
+      <a href="users.html"     class="nav-item"><span class="icon">👥</span> Users</a>
+      <div class="sidebar-section">Content</div>
+      <a href="actors.html"    class="nav-item active"><span class="icon">🎭</span> Actors</a>
+      <a href="directors.html" class="nav-item"><span class="icon">🎥</span> Directors</a>
+      <a href="genres.html"    class="nav-item"><span class="icon">🏷️</span> Genres</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="../index.html" class="nav-item" target="_blank"><span class="icon">🌐</span> View Site</a>
+    </nav>
+  </aside>
+  <main class="admin-main">
+    <div class="page-topbar">
+      <div><h1>🎭 Actors</h1><p style="color:var(--muted);font-size:.82rem;margin-top:.2rem">Manage cast members</p></div>
+      <button class="btn btn-gold" onclick="openModal()">+ Add Actor</button>
+    </div>
+    <div id="actors-grid" class="actors-grid">
+      <div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="actor-modal">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🎭 Add Actor</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Full Name *</label><input type="text" class="form-control" id="a-name" placeholder="Actor name"></div>
+      <div class="form-group"><label class="form-label">Nationality</label><input type="text" class="form-control" id="a-nat" placeholder="American"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Date of Birth</label><input type="date" class="form-control" id="a-dob"></div>
+      <div class="form-group"><label class="form-label">Awards Count</label><input type="number" class="form-control" id="a-awards" placeholder="0"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Photo URL</label><input type="url" class="form-control" id="a-photo" placeholder="https://…"></div>
+    <div class="form-group"><label class="form-label">Biography</label><textarea class="form-control" id="a-bio" rows="3"></textarea></div>
+    <div style="display:flex;gap:.75rem;margin-top:1.5rem">
+      <button class="btn btn-gold" onclick="saveActor()">Add Actor</button>
+      <button class="btn btn-glass" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAdmin()) {}
+
+async function loadActors() {
+  const res = await Admin.actors();
+  const grid = document.getElementById('actors-grid');
+  if (!res.success) { grid.innerHTML = '<p class="muted">Failed to load actors.</p>'; return; }
+  const actors = res.data;
+  if (!actors.length) { grid.innerHTML = '<p class="muted">No actors yet. Add some!</p>'; return; }
+  grid.innerHTML = actors.map(a => `
+    <div class="actor-card">
+      <img src="${a.photo_url || 'https://api.dicebear.com/7.x/avataaars/svg?seed='+a.full_name}" alt="${a.full_name}"
+           onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(a.full_name)}'">
+      <div class="name">${a.full_name}</div>
+      <div class="nat">${a.nationality || '—'}</div>
+      ${a.awards_count ? `<div class="awards">🏆 ${a.awards_count} Awards</div>` : ''}
+      ${a.date_of_birth ? `<div style="font-size:.7rem;color:var(--muted);margin-top:.2rem">Born ${new Date(a.date_of_birth).getFullYear()}</div>` : ''}
+    </div>`).join('');
+}
+
+function openModal()  { document.getElementById('actor-modal').classList.add('open'); }
+function closeModal() { document.getElementById('actor-modal').classList.remove('open'); }
+
+async function saveActor() {
+  const full_name = document.getElementById('a-name').value.trim();
+  if (!full_name) { showToast('Name is required.','error'); return; }
+  const res = await Admin.addActor({
+    full_name,
+    nationality:   document.getElementById('a-nat').value.trim()    || null,
+    date_of_birth: document.getElementById('a-dob').value           || null,
+    awards_count:  document.getElementById('a-awards').value        || 0,
+    photo_url:     document.getElementById('a-photo').value.trim()  || null,
+    biography:     document.getElementById('a-bio').value.trim()    || null,
+  });
+  if (res.success) { showToast('Actor added!','success'); closeModal(); loadActors(); }
+  else showToast(res.message||'Failed.','error');
+}
+
+loadActors();
+</script>
+</body>
+</html>

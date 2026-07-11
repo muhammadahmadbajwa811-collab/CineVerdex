@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movies — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .page-header {
+      padding: 8rem 3rem 3rem;
+      background: linear-gradient(180deg, var(--surface) 0%, var(--black) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      position: relative; overflow: hidden;
+    }
+    .page-header::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 70% 50%, rgba(201,168,76,.07) 0%, transparent 60%);
+    }
+    .page-header h1 { font-size: 3rem; color: var(--white); }
+    .page-header p  { color: var(--muted); font-size: .95rem; margin-top: .5rem; }
+    .page-header .golden-sep { margin-top: .75rem; }
+    .content-area { padding: 2.5rem 3rem; }
+    .results-info { font-size: .82rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .movies-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 1.2rem;
+      margin-bottom: 2.5rem;
+    }
+    .movies-grid .movie-card { width: 100%; }
+    .search-highlight { color: var(--gold); font-weight: 600; }
+    @media (max-width: 768px) {
+      .page-header { padding: 7rem 1.5rem 2rem; }
+      .content-area { padding: 1.5rem; }
+      .movies-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+
+<!-- ─── Page Header ─── -->
+<div class="page-header">
+  <div style="position:relative">
+    <h1 class="section-title" style="font-size:2.5rem;padding-left:0;color:var(--white)">🎬 Movies</h1>
+    <div class="golden-sep"></div>
+    <p>Explore our complete collection of films — rated, reviewed, and curated.</p>
+  </div>
+</div>
+
+<!-- ─── Content ─── -->
+<div class="content-area">
+
+  <!-- Filters Bar -->
+  <div class="filters-bar">
+    <input type="text" class="form-control" id="search-input" placeholder="Search movies…"
+           style="max-width:220px;border-radius:50px;padding:.4rem 1rem">
+
+    <select class="filter-select" id="genre-filter">
+      <option value="">All Genres</option>
+    </select>
+
+    <select class="filter-select" id="sort-filter">
+      <option value="avg_rating">Top Rated</option>
+      <option value="total_votes">Most Popular</option>
+      <option value="release_date">Newest</option>
+      <option value="title">A – Z</option>
+      <option value="box_office">Box Office</option>
+    </select>
+
+    <select class="filter-select" id="order-filter">
+      <option value="DESC">Descending</option>
+      <option value="ASC">Ascending</option>
+    </select>
+
+    <input type="number" class="filter-select" id="year-filter" placeholder="Year" min="1900" max="2030" style="width:90px">
+
+    <button class="btn btn-gold btn-sm" onclick="applyFilters()">Apply</button>
+    <button class="btn btn-glass btn-sm" onclick="resetFilters()">Reset</button>
+  </div>
+
+  <!-- Results Info -->
+  <div class="results-info" id="results-info">Loading movies…</div>
+
+  <!-- Grid -->
+  <div class="movies-grid" id="movies-grid">
+    <div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div><p>Loading cinematic universe…</p></div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<footer class="footer" id="footer"></footer>
+
+<script src="js/api.js"></script>
+<script>
+let currentPage  = 1;
+const limit      = 24;
+let currentQuery = {};
+
+/* ─── URL Params ─── */
+function getURLParams() {
+  const p = new URLSearchParams(window.location.search);
+  return {
+    search: p.get('search') || '',
+    genre:  p.get('genre')  || '',
+    sort:   p.get('sort')   || 'avg_rating',
+    order:  p.get('order')  || 'DESC',
+    year:   p.get('year')   || '',
+    page:   parseInt(p.get('page')) || 1
+  };
+}
+
+/* ─── Load genres ─── */
+async function populateGenres() {
+  const genres = await getGenres();
+  const sel = document.getElementById('genre-filter');
+  genres.forEach(g => {
+    const o = document.createElement('option');
+    o.value = g.genre_name; o.textContent = g.genre_name;
+    sel.appendChild(o);
+  });
+}
+
+/* ─── Populate controls from params ─── */
+function syncControls(params) {
+  document.getElementById('search-input').value = params.search;
+  document.getElementById('genre-filter').value  = params.genre;
+  document.getElementById('sort-filter').value   = params.sort;
+  document.getElementById('order-filter').value  = params.order;
+  document.getElementById('year-filter').value   = params.year;
+}
+
+/* ─── Load Movies ─── */
+async function loadMovies(params) {
+  const grid = document.getElementById('movies-grid');
+  const info = document.getElementById('results-info');
+  grid.innerHTML = '<div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div></div>';
+
+  const query = { page: params.page, limit };
+  if (params.search) query.search = params.search;
+  if (params.genre)  query.genre  = params.genre;
+  if (params.sort)   query.sort   = params.sort;
+  if (params.order)  query.order  = params.order;
+  if (params.year)   query.year   = params.year;
+
+  currentQuery = query;
+  const res = await Movies.list(query);
+
+  if (!res.success) {
+    grid.innerHTML = '<p class="muted" style="grid-column:1/-1;padding:3rem;text-align:center">Failed to load movies. Is the backend running?</p>';
+    return;
+  }
+
+  const { data, pagination } = res;
+  const total = pagination?.total || 0;
+  const page  = pagination?.page  || 1;
+  const pages = pagination?.pages || 1;
+
+  // Info text
+  let infoTxt = `Showing <strong>${data.length}</strong> of <strong>${total}</strong> movies`;
+  if (params.search) infoTxt += ` matching "<span class="search-highlight">${params.search}</span>"`;
+  if (params.genre)  infoTxt += ` in <span class="search-highlight">${params.genre}</span>`;
+  info.innerHTML = infoTxt;
+
+  if (data.length === 0) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:4rem">
+        <div style="font-size:4rem;margin-bottom:1rem">🎬</div>
+        <h3 style="color:var(--muted);font-family:var(--font-display)">No movies found</h3>
+        <p style="color:var(--muted-2);margin-top:.5rem">Try different filters or search terms.</p>
+        <button class="btn btn-gold btn-sm" style="margin-top:1.5rem" onclick="resetFilters()">Clear Filters</button>
+      </div>`;
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  grid.innerHTML = data.map(m => movieCardHTML(m, 'movie')).join('');
+  buildPagination(page, pages, params);
+}
+
+function buildPagination(page, pages, params) {
+  const el = document.getElementById('pagination');
+  if (pages <= 1) { el.innerHTML = ''; return; }
+  let html = '';
+  if (page > 1) html += `<button class="page-btn" onclick="changePage(${page-1})">‹</button>`;
+  const start = Math.max(1, page - 2);
+  const end   = Math.min(pages, page + 2);
+  if (start > 1) html += `<button class="page-btn" onclick="changePage(1)">1</button><span style="color:var(--muted);padding:0 .3rem">…</span>`;
+  for (let i = start; i <= end; i++) {
+    html += `<button class="page-btn ${i === page ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+  }
+  if (end < pages) html += `<span style="color:var(--muted);padding:0 .3rem">…</span><button class="page-btn" onclick="changePage(${pages})">${pages}</button>`;
+  if (page < pages) html += `<button class="page-btn" onclick="changePage(${page+1})">›</button>`;
+  el.innerHTML = html;
+}
+
+function changePage(p) {
+  const params = getURLParams();
+  params.page  = p;
+  updateURL(params);
+  loadMovies(params);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function applyFilters() {
+  const params = {
+    search: document.getElementById('search-input').value.trim(),
+    genre:  document.getElementById('genre-filter').value,
+    sort:   document.getElementById('sort-filter').value,
+    order:  document.getElementById('order-filter').value,
+    year:   document.getElementById('year-filter').value,
+    page:   1
+  };
+  updateURL(params);
+  loadMovies(params);
+}
+
+function resetFilters() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('genre-filter').value  = '';
+  document.getElementById('sort-filter').value   = 'avg_rating';
+  document.getElementById('order-filter').value  = 'DESC';
+  document.getElementById('year-filter').value   = '';
+  const params = { page: 1, sort: 'avg_rating', order: 'DESC' };
+  updateURL(params);
+  loadMovies({ ...params, search: '', genre: '', year: '' });
+}
+
+function updateURL(params) {
+  const url = new URL(window.location);
+  Object.entries(params).forEach(([k, v]) => {
+    if (v) url.searchParams.set(k, v); else url.searchParams.delete(k);
+  });
+  window.history.replaceState({}, '', url);
+}
+
+/* ─── Enter to search ─── */
+document.getElementById('search-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyFilters();
+});
+
+/* ─── Init ─── */
+async function init() {
+  buildNav('movies');
+  buildFooter();
+  await populateGenres();
+  const params = getURLParams();
+  syncControls(params);
+  currentPage = params.page;
+  await loadMovies(params);
+}
+
+init();
+</script>
+</body>
+</html>

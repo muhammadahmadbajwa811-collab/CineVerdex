@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movie — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .detail-content { padding: 3rem; }
+    .info-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-bottom: 3rem;
+    }
+    .info-block h4 { color: var(--gold); font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; margin-bottom: .4rem; font-family: var(--font-body); }
+    .info-block p  { color: var(--white-2); font-size: .9rem; }
+    .platform-pills { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .platform-pill {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .4rem .9rem; background: var(--surface);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+      font-size: .8rem; color: var(--white-2); transition: var(--transition);
+    }
+    .platform-pill:hover { border-color: var(--gold); color: var(--gold); }
+    .trailer-btn {
+      display: inline-flex; align-items: center; gap: .5rem;
+      padding: .6rem 1.4rem; background: rgba(255,0,0,.15);
+      border: 1px solid rgba(255,0,0,.3); border-radius: var(--radius-sm);
+      color: #ff6b6b; font-size: .85rem; font-weight: 600;
+      transition: var(--transition); cursor: pointer;
+    }
+    .trailer-btn:hover { background: rgba(255,0,0,.25); }
+    /* Trailer modal */
+    .trailer-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 3000;
+      align-items: center; justify-content: center; }
+    .trailer-modal.open { display: flex; }
+    .trailer-modal iframe { width: 80vw; height: 45vw; max-width: 1100px; border-radius: var(--radius); border: none; }
+    .trailer-close { position: absolute; top: 2rem; right: 2rem; font-size: 2rem; color: var(--white); cursor: pointer; }
+    /* Review form stars */
+    .star-row { display: flex; gap: .4rem; margin-bottom: 1rem; }
+    .star-btn { font-size: 1.6rem; cursor: pointer; color: var(--muted-2); transition: var(--transition); background: none; border: none; }
+    .star-btn.on { color: var(--gold); }
+    .related-row { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: .5rem; scrollbar-width: none; }
+    .related-row::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+
+<!-- ─── Hero ─── -->
+<div class="detail-hero" id="detail-hero">
+  <div class="detail-backdrop" id="detail-backdrop"></div>
+  <div class="detail-hero-overlay"></div>
+  <div class="detail-layout" id="detail-layout">
+    <div class="page-loader"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<!-- ─── Tabs ─── -->
+<div class="detail-content">
+  <div class="detail-tabs" id="detail-tabs" style="display:none">
+    <button class="detail-tab active" onclick="switchTab('overview',this)">Overview</button>
+    <button class="detail-tab" onclick="switchTab('cast',this)">Cast & Crew</button>
+    <button class="detail-tab" onclick="switchTab('reviews',this)">Reviews</button>
+    <button class="detail-tab" onclick="switchTab('related',this)">Related</button>
+  </div>
+
+  <!-- Overview -->
+  <div class="tab-panel active" id="tab-overview">
+    <div class="info-grid" id="info-grid"></div>
+    <div id="platforms-section"></div>
+  </div>
+
+  <!-- Cast -->
+  <div class="tab-panel" id="tab-cast">
+    <h3 style="color:var(--white);margin-bottom:1.5rem;font-family:var(--font-display)">Cast & Crew</h3>
+    <div class="cast-grid" id="cast-grid"></div>
+    <div id="director-section" style="margin-top:2rem"></div>
+  </div>
+
+  <!-- Reviews -->
+  <div class="tab-panel" id="tab-reviews">
+    <div id="write-review-section"></div>
+    <div id="reviews-list"></div>
+  </div>
+
+  <!-- Related -->
+  <div class="tab-panel" id="tab-related">
+    <h3 style="color:var(--white);margin-bottom:1.5rem;font-family:var(--font-display)">You May Also Like</h3>
+    <div class="related-row" id="related-row"></div>
+  </div>
+</div>
+
+<footer class="footer" id="footer"></footer>
+
+<!-- Trailer Modal -->
+<div class="trailer-modal" id="trailer-modal" onclick="closeTrailer(event)">
+  <span class="trailer-close" onclick="closeTrailer()">✕</span>
+  <iframe id="trailer-iframe" src="" allowfullscreen allow="autoplay"></iframe>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+const movieId = new URLSearchParams(window.location.search).get('id');
+let movieData = null;
+let selectedRating = 0;
+
+if (!movieId) window.location.href = 'movies.html';
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.detail-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+function openTrailer(url) {
+  let ytId = '';
+  const match = url.match(/(?:v=|youtu\.be\/)([^&]+)/);
+  if (match) ytId = match[1];
+  const src = ytId ? `https://www.youtube.com/embed/${ytId}?autoplay=1` : url;
+  document.getElementById('trailer-iframe').src = src;
+  document.getElementById('trailer-modal').classList.add('open');
+}
+
+function closeTrailer(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('trailer-iframe').src = '';
+  document.getElementById('trailer-modal').classList.remove('open');
+}
+
+async function loadMovie() {
+  const res = await Movies.get(movieId);
+  if (!res.success) {
+    document.getElementById('detail-layout').innerHTML =
+      '<p class="muted" style="padding:2rem">Movie not found.</p>';
+    return;
+  }
+
+  const m = res.data;
+  movieData = m;
+  document.title = `${m.title} — CineVerdex`;
+
+  // Backdrop
+  const backdrop = m.backdrop_url || m.poster_url || '';
+  document.getElementById('detail-backdrop').style.backgroundImage = `url('${backdrop}')`;
+
+  // Hero layout
+  const year    = m.release_date ? new Date(m.release_date).getFullYear() : '';
+  const rating  = parseFloat(m.avg_rating || 0).toFixed(1);
+  const genres  = (m.genres || []).map(g => `<span class="genre-tag">${g.genre_name || g}</span>`).join('');
+  const runtime = formatRuntime(m.runtime);
+
+  document.getElementById('detail-layout').innerHTML = `
+    <img class="detail-poster" src="${m.poster_url || ''}" alt="${m.title}"
+         onerror="this.src='https://placehold.co/240x360/141414/C9A84C?text=${encodeURIComponent(m.title)}'">
+    <div class="detail-info">
+      <div class="hero-genres" style="margin-bottom:.75rem">${genres}</div>
+      <h1 class="detail-title">${m.title}</h1>
+      ${m.language ? `<div class="detail-tagline">${m.language} Film · ${year}</div>` : ''}
+      <div class="detail-stats">
+        <div class="detail-stat"><span class="value">⭐ ${rating}</span><span class="label">Rating</span></div>
+        <div class="detail-stat"><span class="value">${(m.total_votes||0).toLocaleString()}</span><span class="label">Votes</span></div>
+        <div class="detail-stat"><span class="value">${runtime}</span><span class="label">Runtime</span></div>
+        ${m.box_office ? `<div class="detail-stat"><span class="value">${formatMoney(m.box_office)}</span><span class="label">Box Office</span></div>` : ''}
+      </div>
+      <p style="color:var(--white-2);font-size:.95rem;line-height:1.75;max-width:580px;margin-bottom:1.5rem">${m.synopsis || ''}</p>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+        ${isLoggedIn() ? `<button class="btn btn-gold" onclick="addToWatchlist(${m.movie_id},'movie')">+ Add to Watchlist</button>` : ''}
+        ${m.trailer_url ? `<button class="trailer-btn" onclick="openTrailer('${m.trailer_url}')">▶ Watch Trailer</button>` : ''}
+        <a href="movies.html" class="btn btn-glass">← Back</a>
+      </div>
+    </div>`;
+
+  document.getElementById('detail-tabs').style.display = 'flex';
+
+  // Overview tab
+  buildOverview(m);
+  // Cast tab
+  buildCast(m);
+  // Reviews tab
+  buildReviews(m);
+  // Related
+  loadRelated(m.genres);
+}
+
+function buildOverview(m) {
+  document.getElementById('info-grid').innerHTML = `
+    <div>
+      <div class="info-block" style="margin-bottom:1.5rem">
+        <h4>Synopsis</h4>
+        <p style="line-height:1.8">${m.synopsis || 'No synopsis available.'}</p>
+      </div>
+      <div class="info-block" style="margin-bottom:1.5rem">
+        <h4>Release Date</h4>
+        <p>${formatDate(m.release_date)}</p>
+      </div>
+      <div class="info-block">
+        <h4>Language</h4>
+        <p>${m.language || '—'}</p>
+      </div>
+    </div>
+    <div>
+      <div class="info-block" style="margin-bottom:1.5rem">
+        <h4>Budget</h4>
+        <p>${formatMoney(m.budget)}</p>
+      </div>
+      <div class="info-block" style="margin-bottom:1.5rem">
+        <h4>Box Office</h4>
+        <p>${formatMoney(m.box_office)}</p>
+      </div>
+      <div class="info-block" style="margin-bottom:1.5rem">
+        <h4>Runtime</h4>
+        <p>${formatRuntime(m.runtime)}</p>
+      </div>
+      <div class="info-block">
+        <h4>Director</h4>
+        <p>${m.director_name || '—'}</p>
+      </div>
+    </div>`;
+
+  // Platforms
+  if (m.platforms?.length) {
+    document.getElementById('platforms-section').innerHTML = `
+      <h3 style="color:var(--white);margin-bottom:1rem;font-family:var(--font-display);font-size:1.1rem">📡 Where to Watch</h3>
+      <div class="platform-pills">
+        ${m.platforms.map(p => `
+          <a href="${p.platform_url || '#'}" target="_blank" class="platform-pill">
+            🎬 ${p.platform_name}
+          </a>`).join('')}
+      </div>`;
+  }
+}
+
+function buildCast(m) {
+  const actors = m.actors || [];
+  document.getElementById('cast-grid').innerHTML = actors.length
+    ? actors.map(a => `
+        <div class="cast-card">
+          <img src="${a.photo_url || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + a.full_name}"
+               alt="${a.full_name}"
+               onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(a.full_name)}'">
+          <div class="name">${a.full_name}</div>
+          <div class="role">${a.role_name || '—'}</div>
+          ${a.is_lead ? '<div style="font-size:.65rem;color:var(--gold);margin-top:.2rem">Lead Role</div>' : ''}
+        </div>`).join('')
+    : '<p class="muted">No cast information available.</p>';
+
+  if (m.director_name) {
+    document.getElementById('director-section').innerHTML = `
+      <hr class="gold-rule">
+      <h3 style="color:var(--white);margin-bottom:1rem;font-family:var(--font-display);font-size:1.1rem">🎬 Director</h3>
+      <div style="display:flex;gap:1.5rem;align-items:center">
+        <img src="${m.director_photo || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + m.director_name}"
+             style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--border)"
+             onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(m.director_name)}'">
+        <div>
+          <div style="font-weight:600;color:var(--white);font-size:1rem">${m.director_name}</div>
+          <div style="font-size:.82rem;color:var(--muted);margin-top:.25rem">Director</div>
+          ${m.director_bio ? `<p style="font-size:.82rem;color:var(--white-2);margin-top:.5rem;max-width:500px">${m.director_bio.slice(0,200)}…</p>` : ''}
+        </div>
+      </div>`;
+  }
+}
+
+function buildReviews(m) {
+  const reviews = m.reviews || [];
+  let html = '';
+
+  if (isLoggedIn()) {
+    html += `
+      <div class="write-review">
+        <h3 style="color:var(--white);margin-bottom:1rem;font-family:var(--font-display)">✍️ Write a Review</h3>
+        <div class="star-row" id="star-row">
+          ${[1,2,3,4,5].map(i => `<button class="star-btn" data-val="${i}" onclick="setRating(${i})">★</button>`).join('')}
+        </div>
+        <p style="font-size:.78rem;color:var(--muted);margin-bottom:.75rem" id="rating-label">Click stars to rate</p>
+        <textarea class="form-control" id="review-content" placeholder="Share your thoughts about this film…" rows="4"></textarea>
+        <div style="display:flex;gap:.75rem;align-items:center;margin-top:.75rem">
+          <label style="display:flex;align-items:center;gap:.4rem;font-size:.82rem;color:var(--muted);cursor:pointer">
+            <input type="checkbox" id="spoiler-check"> Contains spoilers
+          </label>
+          <button class="btn btn-gold btn-sm" onclick="submitReview()">Submit Review</button>
+        </div>
+      </div>`;
+  } else {
+    html += `
+      <div style="text-align:center;padding:1.5rem;background:var(--surface);border-radius:var(--radius);margin-bottom:1.5rem;border:1px solid var(--border-subtle)">
+        <p style="color:var(--muted);margin-bottom:.75rem">Sign in to write a review</p>
+        <a href="login.html" class="btn btn-gold btn-sm">Sign In</a>
+      </div>`;
+  }
+
+  html += `<h3 style="color:var(--white);margin-bottom:1rem;font-family:var(--font-display)">${reviews.length} Review${reviews.length !== 1 ? 's' : ''}</h3>`;
+
+  if (reviews.length === 0) {
+    html += '<p class="muted">No reviews yet. Be the first to review!</p>';
+  } else {
+    html += reviews.map(r => `
+      <div class="review-card">
+        <div class="review-header">
+          <img class="review-avatar" src="${r.profile_picture}" alt="${r.username}"
+               onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${r.username}'">
+          <div>
+            <div class="review-user">${r.username}</div>
+            <div style="display:flex;align-items:center;gap:.5rem">
+              <span style="color:var(--gold)">★ ${parseFloat(r.rating).toFixed(1)}</span>
+              <span class="review-date">${timeAgo(r.created_at)}</span>
+            </div>
+          </div>
+        </div>
+        ${r.contains_spoilers ? '<div class="review-spoiler">⚠️ Contains Spoilers</div>' : ''}
+        <p class="review-content">${r.content || ''}</p>
+      </div>`).join('');
+  }
+
+  document.getElementById('reviews-list').innerHTML = html;
+}
+
+function setRating(val) {
+  selectedRating = val;
+  document.querySelectorAll('.star-btn').forEach(b => {
+    b.classList.toggle('on', parseInt(b.dataset.val) <= val);
+  });
+  const labels = ['', 'Poor', 'Fair', 'Good', 'Great', 'Masterpiece'];
+  document.getElementById('rating-label').textContent = `${val}/5 — ${labels[val]}`;
+}
+
+async function submitReview() {
+  if (selectedRating === 0) { showToast('Please select a rating.', 'error'); return; }
+  const content  = document.getElementById('review-content').value.trim();
+  const spoilers = document.getElementById('spoiler-check').checked;
+
+  const res = await Reviews.create({
+    movie_id: parseInt(movieId),
+    rating: selectedRating,
+    content,
+    contains_spoilers: spoilers
+  });
+
+  if (res.success) {
+    showToast('Review submitted! Thank you.', 'success');
+    setTimeout(() => location.reload(), 1200);
+  } else {
+    showToast(res.message || 'Failed to submit review.', 'error');
+  }
+}
+
+async function loadRelated(genres) {
+  const genre = genres?.[0]?.genre_name || '';
+  const res   = await Movies.list({ genre, limit: 10, sort: 'avg_rating' });
+  const el    = document.getElementById('related-row');
+  if (!res.success || !res.data.length) { el.innerHTML = '<p class="muted">No related movies.</p>'; return; }
+  el.innerHTML = res.data
+    .filter(m => m.movie_id !== parseInt(movieId))
+    .slice(0, 8)
+    .map(m => movieCardHTML(m, 'movie'))
+    .join('');
+}
+
+async function init() {
+  buildNav('movies');
+  buildFooter();
+  await loadMovie();
+}
+
+init();
+</script>
+</body>
+</html>

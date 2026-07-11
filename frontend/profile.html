@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .profile-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border-subtle); margin-bottom: 2.5rem; }
+    .p-tab { padding: .8rem 1.4rem; font-size: .82rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: var(--transition); background: none; border-top: none; border-left: none; border-right: none; font-family: var(--font-body); }
+    .p-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+    .content-area { padding: 2.5rem 3rem; }
+    .genre-checkbox { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .genre-cb {
+      display: flex; align-items: center; gap: .4rem;
+      padding: .4rem .9rem; border-radius: 50px;
+      font-size: .8rem; color: var(--muted);
+      border: 1px solid var(--border-subtle); cursor: pointer;
+      background: transparent; transition: var(--transition); font-family: var(--font-body);
+    }
+    .genre-cb input { display: none; }
+    .genre-cb.selected { background: var(--gold-glow-sm); border-color: var(--border); color: var(--gold); }
+    .points-bar-wrap { background: var(--surface-3); border-radius: 50px; height: 8px; overflow: hidden; margin-top: .4rem; }
+    .points-bar { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-light)); border-radius: 50px; transition: width 1s ease; }
+    .edit-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 2000; align-items: center; justify-content: center; }
+    .edit-overlay.open { display: flex; }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+
+<!-- ─── Profile Hero ─── -->
+<div class="profile-hero" id="profile-hero">
+  <div class="profile-layout" id="profile-layout">
+    <div class="page-loader"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<!-- ─── Tabs ─── -->
+<div class="content-area">
+  <div class="profile-tabs" id="profile-tabs" style="display:none">
+    <button class="p-tab active" onclick="switchTab('overview',this)">Overview</button>
+    <button class="p-tab" onclick="switchTab('achievements',this)">Achievements</button>
+    <button class="p-tab" onclick="switchTab('interests',this)">Genre Interests</button>
+    <button class="p-tab" onclick="switchTab('settings',this)">Settings</button>
+  </div>
+
+  <div class="tab-panel active" id="tab-overview">
+    <div id="recommendations-section"></div>
+  </div>
+  <div class="tab-panel" id="tab-achievements">
+    <div class="achievements-grid" id="achievements-grid"></div>
+  </div>
+  <div class="tab-panel" id="tab-interests">
+    <p style="color:var(--muted);margin-bottom:1.5rem;font-size:.9rem">Select genres you enjoy — we'll personalise your daily recommendations.</p>
+    <div class="genre-checkbox" id="genre-cb-list"></div>
+    <button class="btn btn-gold" style="margin-top:1.5rem" onclick="saveInterests()">Save Preferences</button>
+  </div>
+  <div class="tab-panel" id="tab-settings">
+    <div style="max-width:500px">
+      <h3 style="color:var(--white);margin-bottom:1.5rem;font-family:var(--font-display)">Edit Profile</h3>
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-control" id="set-name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bio</label>
+        <textarea class="form-control" id="set-bio" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Profile Picture URL</label>
+        <input type="url" class="form-control" id="set-avatar">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Preferred Language</label>
+        <select class="form-control" id="set-lang">
+          <option>English</option><option>Spanish</option><option>French</option><option>German</option><option>Japanese</option><option>Korean</option><option>Hindi</option><option>Arabic</option>
+        </select>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.75rem;margin-bottom:1.5rem">
+        <label style="display:flex;align-items:center;gap:.75rem;cursor:pointer">
+          <input type="checkbox" id="set-push" style="accent-color:var(--gold)">
+          <span style="font-size:.88rem;color:var(--white-2)">Push notifications</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:.75rem;cursor:pointer">
+          <input type="checkbox" id="set-email" style="accent-color:var(--gold)">
+          <span style="font-size:.88rem;color:var(--white-2)">Email notifications</span>
+        </label>
+      </div>
+      <button class="btn btn-gold" onclick="saveProfile()">Save Changes</button>
+      <button class="btn btn-glass" style="margin-left:.75rem" onclick="Auth.logout()">Sign Out</button>
+    </div>
+  </div>
+</div>
+
+<footer class="footer" id="footer"></footer>
+
+<script src="js/api.js"></script>
+<script>
+let profileData = null;
+let selectedGenres = new Set();
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.p-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function loadProfile() {
+  const res = await User.profile();
+  if (!res.success) { showToast('Failed to load profile.','error'); return; }
+  const u = res.data;
+  profileData = u;
+
+  document.getElementById('profile-tabs').style.display = 'flex';
+
+  document.getElementById('profile-layout').innerHTML = `
+    <div class="profile-avatar-wrap">
+      <img class="profile-avatar" src="${u.profile_picture||'https://api.dicebear.com/7.x/avataaars/svg?seed='+u.username}" alt="${u.username}"
+           onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}'">
+    </div>
+    <div class="profile-info">
+      <h2 class="profile-name">${u.full_name || u.username}</h2>
+      <div class="profile-username">@${u.username}</div>
+      <p class="profile-bio">${u.bio || 'Movie enthusiast and proud CineVerdex member.'}</p>
+      <div class="profile-stats">
+        <div class="profile-stat"><span class="value">${u.watchlist_count||0}</span><span class="label">Watchlist</span></div>
+        <div class="profile-stat"><span class="value">${u.review_count||0}</span><span class="label">Reviews</span></div>
+        <div class="profile-stat"><span class="value">${(u.achievements||[]).length}</span><span class="label">Achievements</span></div>
+        <div class="profile-stat"><span class="value">${u.total_points||0}</span><span class="label">Points</span></div>
+      </div>
+    </div>`;
+
+  // Achievements
+  const achs = u.achievements || [];
+  document.getElementById('achievements-grid').innerHTML = achs.length
+    ? achs.map(a => `
+        <div class="achievement-card">
+          <div class="achievement-icon">${a.icon||'🏆'}</div>
+          <div class="achievement-name">${a.name}</div>
+          <div class="achievement-desc">${a.description||''}</div>
+          <span class="achievement-points">✦ ${a.points_reward} pts</span>
+          <div style="font-size:.7rem;color:var(--muted);margin-top:.3rem">Earned ${formatDate(a.earned_at)}</div>
+        </div>`).join('')
+    : '<p class="muted" style="grid-column:1/-1">No achievements yet. Start watching and reviewing!</p>';
+
+  // Interests
+  const myInterests = new Set((u.interests||[]).map(g => g.genre_id));
+  selectedGenres = new Set(myInterests);
+  await loadGenreCheckboxes(myInterests);
+
+  // Settings
+  document.getElementById('set-name').value  = u.full_name || '';
+  document.getElementById('set-bio').value   = u.bio || '';
+  document.getElementById('set-avatar').value= u.profile_picture || '';
+  document.getElementById('set-lang').value  = u.preferred_language || 'English';
+  document.getElementById('set-push').checked  = !!u.push_notifications;
+  document.getElementById('set-email').checked = !!u.email_notifications;
+
+  // Recommendations
+  await loadRecommendations();
+}
+
+async function loadGenreCheckboxes(selected) {
+  const genres = await getGenres();
+  const el = document.getElementById('genre-cb-list');
+  el.innerHTML = genres.map(g => {
+    const isSelected = selected.has(g.genre_id);
+    return `
+      <button class="genre-cb ${isSelected?'selected':''}" id="gcb-${g.genre_id}"
+              onclick="toggleGenre(${g.genre_id},this)">
+        ${g.genre_name}
+      </button>`;
+  }).join('');
+}
+
+function toggleGenre(id, btn) {
+  if (selectedGenres.has(id)) { selectedGenres.delete(id); btn.classList.remove('selected'); }
+  else { selectedGenres.add(id); btn.classList.add('selected'); }
+}
+
+async function saveInterests() {
+  const res = await User.updateInterests([...selectedGenres]);
+  showToast(res.success ? 'Interests saved! Recommendations updated.' : (res.message||'Failed.'), res.success ? 'success' : 'error');
+}
+
+async function saveProfile() {
+  const data = {
+    full_name:           document.getElementById('set-name').value.trim(),
+    bio:                 document.getElementById('set-bio').value.trim(),
+    profile_picture:     document.getElementById('set-avatar').value.trim(),
+    preferred_language:  document.getElementById('set-lang').value,
+    push_notifications:  document.getElementById('set-push').checked,
+    email_notifications: document.getElementById('set-email').checked,
+  };
+  const res = await User.updateProfile(data);
+  showToast(res.success ? 'Profile updated!' : (res.message||'Failed.'), res.success ? 'success' : 'error');
+  if (res.success) {
+    // Update cached user
+    const user = getUser();
+    if (user) { user.full_name = data.full_name; user.profile_picture = data.profile_picture; setAuth(getToken(), user); }
+  }
+}
+
+async function loadRecommendations() {
+  const [dailyRes, recsRes] = await Promise.all([Recommendations.daily(), Recommendations.get()]);
+  const el = document.getElementById('recommendations-section');
+  let html = '';
+
+  if (dailyRes.success && dailyRes.data) {
+    const d = dailyRes.data;
+    html += `
+      <div style="margin-bottom:2.5rem">
+        <h3 style="color:var(--white);margin-bottom:1.2rem;font-family:var(--font-display)">🌟 Today's Recommendation</h3>
+        <div class="daily-rec">
+          <span class="daily-rec-badge">✦ Daily Pick</span>
+          <img class="daily-rec-poster" src="${d.movie_poster||d.poster_url||''}" alt=""
+               onerror="this.src='https://placehold.co/90x130/141414/C9A84C?text=🎬'">
+          <div class="daily-rec-content">
+            <div class="daily-rec-label">Curated For You</div>
+            <h2 class="daily-rec-title" style="font-size:1.4rem">${d.movie_title||d.title}</h2>
+            <p class="daily-rec-desc" style="font-size:.85rem">${(d.movie_synopsis||d.synopsis||'').slice(0,160)}…</p>
+            <span style="color:var(--gold);font-size:.85rem;font-weight:600">⭐ ${parseFloat(d.movie_rating||d.avg_rating||0).toFixed(1)}</span>
+          </div>
+          <div style="flex-shrink:0;display:flex;flex-direction:column;gap:.5rem">
+            <a href="movie-detail.html?id=${d.movie_id}" class="btn btn-gold btn-sm">View Film</a>
+            <button class="btn btn-glass btn-sm" onclick="addToWatchlist(${d.movie_id},'movie')">+ Watchlist</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  if (recsRes.success && recsRes.data.length > 1) {
+    html += `
+      <h3 style="color:var(--white);margin-bottom:1.2rem;font-family:var(--font-display)">🎬 Past Recommendations</h3>
+      <div style="display:flex;gap:1rem;overflow-x:auto;padding-bottom:.5rem;scrollbar-width:none">
+        ${recsRes.data.slice(1, 10).map(r => `
+          <div style="flex-shrink:0;width:140px;cursor:pointer" onclick="window.location.href='movie-detail.html?id=${r.movie_id}'">
+            <img src="${r.movie_poster||''}" alt="${r.movie_title}"
+                 style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--border-subtle)"
+                 onerror="this.src='https://placehold.co/140x210/141414/C9A84C?text=?'">
+            <div style="font-size:.75rem;color:var(--white-2);margin-top:.4rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.movie_title}</div>
+            <div style="font-size:.7rem;color:var(--gold)">⭐ ${parseFloat(r.movie_rating||0).toFixed(1)}</div>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  if (!html) html = '<p class="muted">No recommendations yet. Complete your genre preferences to get personalised picks.</p>';
+  el.innerHTML = html;
+}
+
+async function init() {
+  if (!requireAuth()) return;
+  buildNav('profile');
+  buildFooter();
+  await loadProfile();
+}
+
+init();
+</script>
+</body>
+</html>

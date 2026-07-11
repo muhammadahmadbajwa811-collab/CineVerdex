@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TV Shows — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .page-header {
+      padding: 8rem 3rem 3rem;
+      background: linear-gradient(180deg, var(--surface) 0%, var(--black) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      position: relative; overflow: hidden;
+    }
+    .page-header::before {
+      content:''; position:absolute; inset:0;
+      background: radial-gradient(ellipse at 30% 50%, rgba(201,168,76,.06) 0%, transparent 60%);
+    }
+    .page-header h1 { font-size: 2.5rem; color: var(--white); }
+    .page-header .golden-sep { margin-top:.75rem; }
+    .content-area { padding: 2.5rem 3rem; }
+    .shows-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 1.2rem;
+      margin-bottom: 2.5rem;
+    }
+    .shows-grid .movie-card { width: 100%; }
+    .show-badge {
+      position: absolute; top: .6rem; left: .6rem; z-index: 2;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+      color: var(--black); font-size: .62rem; font-weight: 700;
+      padding: .2rem .5rem; border-radius: 3px; letter-spacing: .06em;
+    }
+    @media (max-width: 768px) {
+      .page-header { padding: 7rem 1.5rem 2rem; }
+      .content-area { padding: 1.5rem; }
+      .shows-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+
+<div class="page-header">
+  <div style="position:relative">
+    <h1 class="section-title" style="font-size:2.5rem;padding-left:0;color:var(--white)">📺 TV Shows</h1>
+    <div class="golden-sep"></div>
+    <p>Binge-worthy series — tracked, rated, and reviewed by our community.</p>
+  </div>
+</div>
+
+<div class="content-area">
+
+  <!-- Filters -->
+  <div class="filters-bar">
+    <input type="text" class="form-control" id="search-input" placeholder="Search shows…"
+           style="max-width:220px;border-radius:50px;padding:.4rem 1rem">
+    <select class="filter-select" id="genre-filter"><option value="">All Genres</option></select>
+    <select class="filter-select" id="sort-filter">
+      <option value="avg_rating">Top Rated</option>
+      <option value="total_votes">Most Popular</option>
+      <option value="first_air_date">Newest</option>
+      <option value="title">A – Z</option>
+    </select>
+    <select class="filter-select" id="order-filter">
+      <option value="DESC">Descending</option>
+      <option value="ASC">Ascending</option>
+    </select>
+    <button class="btn btn-gold btn-sm" onclick="applyFilters()">Apply</button>
+    <button class="btn btn-glass btn-sm" onclick="resetFilters()">Reset</button>
+  </div>
+
+  <div class="results-info muted" id="results-info">Loading shows…</div>
+
+  <div class="shows-grid" id="shows-grid">
+    <div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div></div>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<footer class="footer" id="footer"></footer>
+
+<script src="js/api.js"></script>
+<script>
+const limit = 24;
+
+/* TV show card — same style as movie card but with seasons badge */
+function showCardHTML(s) {
+  const poster  = s.poster_url || 'https://placehold.co/300x450/141414/C9A84C?text=No+Poster';
+  const rating  = parseFloat(s.avg_rating || 0).toFixed(1);
+  const year    = s.first_air_date ? new Date(s.first_air_date).getFullYear() : '';
+  const seasons = s.total_seasons ? `${s.total_seasons} Seasons` : '';
+  const synopsis = (s.synopsis || '').slice(0, 150) + (s.synopsis?.length > 150 ? '…' : '');
+  const genres  = (s.genres || '').split(', ').slice(0, 2).map(g => `<span class="genre-tag">${g}</span>`).join('');
+  const url     = `show-detail.html?id=${s.show_id}`;
+
+  return `
+    <div class="movie-card" onclick="window.location.href='${url}'">
+      <div class="show-badge">TV SHOW</div>
+      <img class="movie-card-poster" src="${poster}" alt="${s.title}"
+           onerror="this.src='https://placehold.co/300x450/141414/C9A84C?text=${encodeURIComponent(s.title)}'">
+      <div class="movie-card-overlay">
+        <div class="movie-card-rating">⭐ ${rating}</div>
+        <div class="movie-card-title">${s.title}</div>
+        <div class="movie-card-meta">${year ? `<span>${year}</span><span>·</span>` : ''}<span>${seasons}</span></div>
+        <p class="movie-card-desc">${synopsis || 'No description.'}</p>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.6rem">${genres}</div>
+        <div class="movie-card-actions">
+          <a href="${url}" class="card-action-btn primary" onclick="event.stopPropagation()">▶ Details</a>
+          ${isLoggedIn() ? `<button class="card-action-btn secondary" onclick="event.stopPropagation();addToWatchlist(${s.show_id},'show')">+ List</button>` : ''}
+        </div>
+      </div>
+      <div class="movie-card-info">
+        <div class="title">${s.title}</div>
+        <div class="rating">⭐ ${rating} · ${seasons}</div>
+      </div>
+    </div>`;
+}
+
+async function populateGenres() {
+  const genres = await getGenres();
+  const sel = document.getElementById('genre-filter');
+  genres.forEach(g => { const o = document.createElement('option'); o.value = g.genre_name; o.textContent = g.genre_name; sel.appendChild(o); });
+}
+
+function getParams() {
+  const p = new URLSearchParams(window.location.search);
+  return { search: p.get('search') || '', genre: p.get('genre') || '', sort: p.get('sort') || 'avg_rating', order: p.get('order') || 'DESC', page: parseInt(p.get('page')) || 1 };
+}
+
+async function loadShows(params) {
+  const grid = document.getElementById('shows-grid');
+  const info = document.getElementById('results-info');
+  grid.innerHTML = '<div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div></div>';
+
+  const q = { page: params.page, limit };
+  if (params.search) q.search = params.search;
+  if (params.genre)  q.genre  = params.genre;
+  if (params.sort)   q.sort   = params.sort;
+  if (params.order)  q.order  = params.order;
+
+  const res = await Shows.list(q);
+
+  if (!res.success) {
+    grid.innerHTML = '<p class="muted" style="grid-column:1/-1;padding:3rem;text-align:center">Failed to load shows. Is the backend running?</p>';
+    return;
+  }
+
+  const { data, pagination } = res;
+  info.innerHTML = `Showing <strong>${data.length}</strong> of <strong>${pagination?.total || 0}</strong> shows`;
+
+  if (!data.length) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:4rem"><div style="font-size:4rem">📺</div><h3 style="color:var(--muted);font-family:var(--font-display);margin-top:1rem">No shows found</h3></div>';
+    return;
+  }
+
+  grid.innerHTML = data.map(s => showCardHTML(s)).join('');
+  buildPagination(pagination?.page || 1, pagination?.pages || 1, params);
+}
+
+function buildPagination(page, pages, params) {
+  const el = document.getElementById('pagination');
+  if (pages <= 1) { el.innerHTML = ''; return; }
+  let html = '';
+  if (page > 1) html += `<button class="page-btn" onclick="changePage(${page-1})">‹</button>`;
+  for (let i = Math.max(1,page-2); i <= Math.min(pages,page+2); i++) {
+    html += `<button class="page-btn ${i===page?'active':''}" onclick="changePage(${i})">${i}</button>`;
+  }
+  if (page < pages) html += `<button class="page-btn" onclick="changePage(${page+1})">›</button>`;
+  el.innerHTML = html;
+}
+
+function changePage(p) {
+  const params = getParams(); params.page = p;
+  updateURL(params); loadShows(params);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function applyFilters() {
+  const params = {
+    search: document.getElementById('search-input').value.trim(),
+    genre:  document.getElementById('genre-filter').value,
+    sort:   document.getElementById('sort-filter').value,
+    order:  document.getElementById('order-filter').value,
+    page:   1
+  };
+  updateURL(params); loadShows(params);
+}
+
+function resetFilters() {
+  ['search-input','genre-filter'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sort-filter').value = 'avg_rating';
+  document.getElementById('order-filter').value = 'DESC';
+  const params = { page: 1, sort: 'avg_rating', order: 'DESC', search: '', genre: '' };
+  updateURL(params); loadShows(params);
+}
+
+function updateURL(params) {
+  const url = new URL(window.location);
+  Object.entries(params).forEach(([k, v]) => { if (v) url.searchParams.set(k, v); else url.searchParams.delete(k); });
+  window.history.replaceState({}, '', url);
+}
+
+document.getElementById('search-input').addEventListener('keydown', e => { if (e.key === 'Enter') applyFilters(); });
+
+async function init() {
+  buildNav('tvshows');
+  buildFooter();
+  await populateGenres();
+  const params = getParams();
+  document.getElementById('search-input').value = params.search;
+  document.getElementById('sort-filter').value   = params.sort;
+  document.getElementById('order-filter').value  = params.order;
+  if (params.genre) document.getElementById('genre-filter').value = params.genre;
+  await loadShows(params);
+}
+
+init();
+</script>
+</body>
+</html>

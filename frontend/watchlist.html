@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Watchlist — CineVerdex</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .page-header { padding: 8rem 3rem 3rem; background: linear-gradient(180deg, var(--surface) 0%, var(--black) 100%); border-bottom: 1px solid var(--border-subtle); }
+    .content-area { padding: 2.5rem 3rem; }
+    .watchlist-tabs { display: flex; gap: 0; margin-bottom: 2rem; border-bottom: 1px solid var(--border-subtle); }
+    .wl-tab { padding: .8rem 1.4rem; font-size: .82rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: var(--transition); background: none; border-top: none; border-left: none; border-right: none; font-family: var(--font-body); }
+    .wl-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+    .wl-count { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--gold-glow-sm); border: 1px solid var(--border); border-radius: 50%; font-size: .65rem; color: var(--gold); margin-left: .4rem; }
+    .wl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .wl-card {
+      display: flex; gap: 1rem; background: var(--surface);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius);
+      padding: 1rem; transition: var(--transition); position: relative;
+    }
+    .wl-card:hover { border-color: var(--border); }
+    .wl-card img { width: 70px; height: 100px; object-fit: cover; border-radius: var(--radius-sm); flex-shrink: 0; }
+    .wl-card-info { flex: 1; min-width: 0; }
+    .wl-card-title { font-weight: 600; color: var(--white); margin-bottom: .25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wl-card-meta  { font-size: .78rem; color: var(--muted); margin-bottom: .5rem; }
+    .wl-card-rating { color: var(--gold); font-size: .8rem; margin-bottom: .5rem; }
+    .wl-remove { position: absolute; top: .6rem; right: .6rem; width: 28px; height: 28px; border-radius: 50%; background: rgba(192,64,64,.15); border: 1px solid rgba(192,64,64,.25); color: var(--red); font-size: .85rem; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: var(--transition); }
+    .wl-remove:hover { background: rgba(192,64,64,.3); }
+    .empty-state { text-align: center; padding: 5rem 2rem; }
+    .empty-state .icon { font-size: 5rem; margin-bottom: 1.5rem; }
+    .empty-state h3 { font-family: var(--font-display); color: var(--muted); margin-bottom: .75rem; }
+    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2.5rem; }
+    .stats-card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius); padding: 1.2rem; text-align: center; }
+    .stats-card .val { font-family: var(--font-display); font-size: 2rem; color: var(--gold); }
+    .stats-card .lbl { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+    @media (max-width: 768px) { .stats-row { grid-template-columns: repeat(2,1fr); } .content-area { padding: 1.5rem; } }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+
+<div class="page-header">
+  <div>
+    <h1 class="section-title" style="font-size:2.2rem;padding-left:0;color:var(--white)">📋 My Watchlist</h1>
+    <div style="width:60px;height:2px;background:linear-gradient(90deg,var(--gold),transparent);margin:.6rem 0"></div>
+    <p style="color:var(--muted)">Track and manage everything you want to watch.</p>
+  </div>
+</div>
+
+<div class="content-area">
+  <!-- Stats -->
+  <div class="stats-row" id="stats-row">
+    <div class="stats-card"><div class="val" id="st-total">—</div><div class="lbl">Total</div></div>
+    <div class="stats-card"><div class="val" id="st-watching">—</div><div class="lbl">Watching</div></div>
+    <div class="stats-card"><div class="val" id="st-completed">—</div><div class="lbl">Completed</div></div>
+    <div class="stats-card"><div class="val" id="st-planned">—</div><div class="lbl">Planned</div></div>
+  </div>
+
+  <!-- Status tabs -->
+  <div class="watchlist-tabs">
+    <button class="wl-tab active" onclick="filterStatus(null,this)">All <span class="wl-count" id="cnt-all">0</span></button>
+    <button class="wl-tab" onclick="filterStatus('plan_to_watch',this)">Plan to Watch <span class="wl-count" id="cnt-plan">0</span></button>
+    <button class="wl-tab" onclick="filterStatus('watching',this)">Watching <span class="wl-count" id="cnt-watch">0</span></button>
+    <button class="wl-tab" onclick="filterStatus('completed',this)">Completed <span class="wl-count" id="cnt-done">0</span></button>
+    <button class="wl-tab" onclick="filterStatus('dropped',this)">Dropped <span class="wl-count" id="cnt-drop">0</span></button>
+  </div>
+
+  <div class="wl-grid" id="wl-grid">
+    <div class="page-loader" style="grid-column:1/-1"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<footer class="footer" id="footer"></footer>
+
+<script src="js/api.js"></script>
+<script>
+let allItems = [];
+let activeStatus = null;
+
+const STATUS_LABELS = {
+  plan_to_watch: { label: 'Plan to Watch', color: 'var(--muted)'  },
+  watching:      { label: 'Watching',      color: 'var(--gold)'   },
+  completed:     { label: 'Completed',     color: 'var(--green)'  },
+  dropped:       { label: 'Dropped',       color: 'var(--red)'    },
+};
+
+function filterStatus(status, btn) {
+  activeStatus = status;
+  document.querySelectorAll('.wl-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function updateCounts() {
+  document.getElementById('cnt-all').textContent   = allItems.length;
+  document.getElementById('cnt-plan').textContent  = allItems.filter(i => i.watch_status === 'plan_to_watch').length;
+  document.getElementById('cnt-watch').textContent = allItems.filter(i => i.watch_status === 'watching').length;
+  document.getElementById('cnt-done').textContent  = allItems.filter(i => i.watch_status === 'completed').length;
+  document.getElementById('cnt-drop').textContent  = allItems.filter(i => i.watch_status === 'dropped').length;
+
+  document.getElementById('st-total').textContent     = allItems.length;
+  document.getElementById('st-watching').textContent  = allItems.filter(i => i.watch_status === 'watching').length;
+  document.getElementById('st-completed').textContent = allItems.filter(i => i.watch_status === 'completed').length;
+  document.getElementById('st-planned').textContent   = allItems.filter(i => i.watch_status === 'plan_to_watch').length;
+}
+
+function renderList() {
+  const grid = document.getElementById('wl-grid');
+  const items = activeStatus ? allItems.filter(i => i.watch_status === activeStatus) : allItems;
+
+  if (!items.length) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <div class="icon">📋</div>
+        <h3>Nothing here yet</h3>
+        <p style="color:var(--muted-2);margin-bottom:1.5rem">
+          ${activeStatus ? 'No items with this status.' : 'Start adding movies and shows to your watchlist!'}
+        </p>
+        <a href="movies.html" class="btn btn-gold">Browse Movies</a>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = items.map(item => {
+    const isMovie  = !!item.movie_id;
+    const title    = isMovie ? item.movie_title  : item.show_title;
+    const poster   = isMovie ? item.movie_poster : item.show_poster;
+    const rating   = parseFloat(isMovie ? item.movie_rating : item.show_rating || 0).toFixed(1);
+    const meta     = isMovie
+      ? (item.movie_runtime ? formatRuntime(item.movie_runtime) : '')
+      : (item.show_seasons  ? `${item.show_seasons} Seasons` : '');
+    const detailUrl = isMovie ? `movie-detail.html?id=${item.movie_id}` : `show-detail.html?id=${item.show_id}`;
+    const st        = STATUS_LABELS[item.watch_status] || {};
+
+    return `
+      <div class="wl-card" id="wl-${item.watchlist_id}">
+        <img src="${poster || 'https://placehold.co/70x100/141414/C9A84C?text=?'}" alt="${title}"
+             onerror="this.src='https://placehold.co/70x100/141414/C9A84C?text=${encodeURIComponent(title||'?')}'">
+        <div class="wl-card-info">
+          <div class="wl-card-title">${title || 'Unknown'}</div>
+          <div class="wl-card-meta">${isMovie ? '🎬 Movie' : '📺 TV Show'} · ${meta}</div>
+          <div class="wl-card-rating">⭐ ${rating}</div>
+          <select class="status-select" onchange="updateStatus(${item.watchlist_id}, this.value)">
+            <option value="plan_to_watch" ${item.watch_status==='plan_to_watch'?'selected':''}>📋 Plan to Watch</option>
+            <option value="watching"      ${item.watch_status==='watching'     ?'selected':''}>▶️ Watching</option>
+            <option value="completed"     ${item.watch_status==='completed'    ?'selected':''}>✅ Completed</option>
+            <option value="dropped"       ${item.watch_status==='dropped'      ?'selected':''}>❌ Dropped</option>
+          </select>
+          <a href="${detailUrl}" class="btn btn-glass btn-sm" style="margin-top:.5rem;display:inline-flex">View Details</a>
+        </div>
+        <button class="wl-remove" title="Remove" onclick="removeItem(${item.watchlist_id})">✕</button>
+      </div>`;
+  }).join('');
+}
+
+async function updateStatus(id, status) {
+  const res = await Watchlist.updateStatus(id, status);
+  if (res.success) {
+    const item = allItems.find(i => i.watchlist_id === id);
+    if (item) item.watch_status = status;
+    updateCounts();
+    showToast('Status updated!', 'success');
+  } else {
+    showToast(res.message || 'Failed to update.', 'error');
+  }
+}
+
+async function removeItem(id) {
+  const res = await Watchlist.remove(id);
+  if (res.success) {
+    allItems = allItems.filter(i => i.watchlist_id !== id);
+    updateCounts();
+    renderList();
+    showToast('Removed from watchlist.', 'info');
+  } else {
+    showToast(res.message || 'Failed to remove.', 'error');
+  }
+}
+
+async function init() {
+  if (!requireAuth()) return;
+  buildNav('watchlist');
+  buildFooter();
+
+  const res = await Watchlist.get();
+  if (res.success) {
+    allItems = res.data;
+    updateCounts();
+    renderList();
+  } else {
+    document.getElementById('wl-grid').innerHTML = '<p class="muted" style="grid-column:1/-1;padding:2rem">Failed to load watchlist.</p>';
+  }
+}
+
+init();
+</script>
+</body>
+</html>

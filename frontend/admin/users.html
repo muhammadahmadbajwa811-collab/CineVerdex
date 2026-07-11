@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Users — CineVerdex Admin</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    body { background: var(--black-3); }
+    .admin-layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    .admin-sidebar { background: var(--black-2); border-right: 1px solid var(--border-subtle); position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; }
+    .sidebar-logo { padding: 1.5rem; border-bottom: 1px solid var(--border-subtle); }
+    .sidebar-logo h2 { font-family: var(--font-display); font-size: 1.1rem; color: var(--gold); letter-spacing: .1em; }
+    .sidebar-logo p  { font-size: .72rem; color: var(--muted); }
+    .sidebar-nav { padding: 1rem 0; flex: 1; }
+    .sidebar-section { font-size: .65rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--muted-2); padding: .5rem 1.5rem; margin-top: .75rem; }
+    .nav-item { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem; font-size: .84rem; color: var(--muted); cursor: pointer; transition: var(--transition); border-left: 3px solid transparent; font-weight: 500; text-decoration: none; }
+    .nav-item:hover { color: var(--white); background: rgba(255,255,255,.03); }
+    .nav-item.active { color: var(--gold); border-left-color: var(--gold); background: var(--gold-glow-sm); }
+    .nav-item .icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .admin-main { padding: 2.5rem; overflow-y: auto; }
+    .page-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+    .page-topbar h1 { font-size: 1.5rem; color: var(--white); }
+    .mgmt-bar { display: flex; gap: .75rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; }
+    .cv-table { width: 100%; border-collapse: collapse; }
+    .cv-table th { padding: 1rem 1.2rem; text-align: left; font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
+    .cv-table td { padding: .9rem 1.2rem; font-size: .83rem; color: var(--white-2); border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+    .cv-table tr:last-child td { border-bottom: none; }
+    .cv-table tr:hover td { background: var(--surface-2); }
+    .user-avatar { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); }
+    .status-badge { display: inline-flex; align-items: center; gap: .25rem; padding: .22rem .6rem; border-radius: 50px; font-size: .72rem; font-weight: 600; }
+    .status-active    { background: rgba(76,138,92,.15); border: 1px solid rgba(76,138,92,.3); color: #5CBA7C; }
+    .status-suspended { background: rgba(201,168,76,.12); border: 1px solid rgba(201,168,76,.25); color: var(--gold); }
+    .status-banned    { background: rgba(192,64,64,.12); border: 1px solid rgba(192,64,64,.25); color: var(--red); }
+    .action-btns { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .btn-sm-act { padding: .28rem .65rem; border-radius: var(--radius-sm); font-size: .73rem; cursor: pointer; transition: var(--transition); border: 1px solid; font-family: var(--font-body); font-weight: 500; }
+    .btn-activate  { background: rgba(76,138,92,.12); border-color: rgba(76,138,92,.3); color: #5CBA7C; }
+    .btn-suspend   { background: rgba(201,168,76,.1); border-color: rgba(201,168,76,.25); color: var(--gold); }
+    .btn-ban       { background: rgba(192,64,64,.1); border-color: rgba(192,64,64,.25); color: var(--red); }
+    .btn-sm-act:hover { opacity: .8; }
+    .pagination-bar { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-top: 1px solid var(--border-subtle); font-size: .8rem; color: var(--muted); }
+    .user-stat-cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 1rem; margin-bottom: 2rem; }
+    .usc { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius); padding: 1.2rem; }
+    .usc .val { font-family: var(--font-display); font-size: 2rem; color: var(--gold); }
+    .usc .lbl { font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-top: .3rem; }
+  </style>
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <div class="sidebar-logo"><h2>⚙️ CINEVERDEX</h2><p>Admin Control Panel</p></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+      <a href="movies.html"    class="nav-item"><span class="icon">🎬</span> Movies</a>
+      <a href="tvshows.html"   class="nav-item"><span class="icon">📺</span> TV Shows</a>
+      <a href="users.html"     class="nav-item active"><span class="icon">👥</span> Users</a>
+      <div class="sidebar-section">Content</div>
+      <a href="actors.html"    class="nav-item"><span class="icon">🎭</span> Actors</a>
+      <a href="directors.html" class="nav-item"><span class="icon">🎥</span> Directors</a>
+      <a href="genres.html"    class="nav-item"><span class="icon">🏷️</span> Genres</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="../index.html" class="nav-item" target="_blank"><span class="icon">🌐</span> View Site</a>
+    </nav>
+  </aside>
+
+  <main class="admin-main">
+    <div class="page-topbar">
+      <div><h1>👥 Users</h1><p style="color:var(--muted);font-size:.82rem;margin-top:.2rem">Manage registered members</p></div>
+      <button class="btn btn-glass btn-sm" onclick="loadUsers()">🔄 Refresh</button>
+    </div>
+
+    <!-- User stat cards -->
+    <div class="user-stat-cards" id="user-stat-cards">
+      <div class="usc"><div class="val" id="usc-total">—</div><div class="lbl">Total Users</div></div>
+      <div class="usc"><div class="val" id="usc-active">—</div><div class="lbl">Active</div></div>
+      <div class="usc"><div class="val" id="usc-suspended">—</div><div class="lbl">Suspended</div></div>
+      <div class="usc"><div class="val" id="usc-banned">—</div><div class="lbl">Banned</div></div>
+    </div>
+
+    <div class="mgmt-bar">
+      <input type="text" class="form-control" id="search-input" placeholder="Search by name or email…" style="max-width:320px" oninput="debouncedSearch()">
+      <select class="filter-select" id="status-filter" onchange="loadUsers()">
+        <option value="">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="suspended">Suspended</option>
+        <option value="banned">Banned</option>
+      </select>
+      <button class="btn btn-gold btn-sm" onclick="loadUsers()">Search</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="cv-table">
+        <thead>
+          <tr><th>Avatar</th><th>Name</th><th>Username</th><th>Email</th><th>Status</th><th>Joined</th><th>Last Active</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="users-tbody">
+          <tr><td colspan="8" style="text-align:center;padding:3rem"><div class="spinner" style="margin:0 auto"></div></td></tr>
+        </tbody>
+      </table>
+      <div class="pagination-bar">
+        <span id="page-info">Loading…</span>
+        <div style="display:flex;gap:.4rem" id="pag-btns"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAdmin()) {}
+
+let currentPage = 1;
+const LIMIT = 20;
+let allStats = { total: 0, active: 0, suspended: 0, banned: 0 };
+
+async function loadUsers() {
+  const tbody  = document.getElementById('users-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:3rem"><div class="spinner" style="margin:0 auto"></div></td></tr>';
+
+  const search = document.getElementById('search-input').value.trim();
+  const params = { page: currentPage, limit: LIMIT };
+  if (search) params.search = search;
+
+  const res = await Admin.users(params);
+  if (!res.success) { tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:2rem">Failed to load users.</td></tr>'; return; }
+
+  const users = res.data;
+  const total = res.total || 0;
+  const pages = Math.ceil(total / LIMIT);
+
+  // Update stats
+  document.getElementById('usc-total').textContent     = total;
+  document.getElementById('usc-active').textContent    = users.filter(u => u.account_status === 'active').length;
+  document.getElementById('usc-suspended').textContent = users.filter(u => u.account_status === 'suspended').length;
+  document.getElementById('usc-banned').textContent    = users.filter(u => u.account_status === 'banned').length;
+
+  document.getElementById('page-info').textContent = `Showing ${users.length} of ${total} users`;
+
+  if (!users.length) { tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:2rem">No users found.</td></tr>'; return; }
+
+  tbody.innerHTML = users.map(u => {
+    const avatarSrc = `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`;
+    const statusClass = `status-${u.account_status}`;
+    const statusLabel = { active: '● Active', suspended: '⏸ Suspended', banned: '⛔ Banned' }[u.account_status] || u.account_status;
+
+    const actionBtns = [];
+    if (u.account_status !== 'active')    actionBtns.push(`<button class="btn-sm-act btn-activate" onclick="updateStatus(${u.user_id},'active')">✅ Activate</button>`);
+    if (u.account_status !== 'suspended') actionBtns.push(`<button class="btn-sm-act btn-suspend"  onclick="updateStatus(${u.user_id},'suspended')">⏸ Suspend</button>`);
+    if (u.account_status !== 'banned')    actionBtns.push(`<button class="btn-sm-act btn-ban"       onclick="updateStatus(${u.user_id},'banned')">⛔ Ban</button>`);
+
+    return `<tr id="user-row-${u.user_id}">
+      <td><img class="user-avatar" src="${avatarSrc}" alt="${u.username}" onerror="this.src='${avatarSrc}'"></td>
+      <td style="color:var(--white);font-weight:500">${u.full_name || '—'}</td>
+      <td style="color:var(--gold)">@${u.username}</td>
+      <td>${u.email}</td>
+      <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
+      <td>${formatDate(u.created_at)}</td>
+      <td style="color:var(--muted)">${u.last_active ? timeAgo(u.last_active) : 'Never'}</td>
+      <td><div class="action-btns">${actionBtns.join('')}</div></td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  let pagHTML = '';
+  if (currentPage > 1) pagHTML += `<button class="page-btn" onclick="changePage(${currentPage-1})">‹</button>`;
+  for (let i = Math.max(1,currentPage-2); i <= Math.min(pages,currentPage+2); i++) {
+    pagHTML += `<button class="page-btn ${i===currentPage?'active':''}" onclick="changePage(${i})">${i}</button>`;
+  }
+  if (currentPage < pages) pagHTML += `<button class="page-btn" onclick="changePage(${currentPage+1})">›</button>`;
+  document.getElementById('pag-btns').innerHTML = pagHTML;
+}
+
+function changePage(p) { currentPage = p; loadUsers(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+let st;
+function debouncedSearch() { clearTimeout(st); st = setTimeout(() => { currentPage=1; loadUsers(); }, 500); }
+
+async function updateStatus(userId, status) {
+  const res = await Admin.updateStatus(userId, status);
+  if (res.success) {
+    showToast(`User ${status === 'active' ? 'activated' : status}.`, 'success');
+    loadUsers();
+  } else {
+    showToast(res.message || 'Failed to update status.', 'error');
+  }
+}
+
+loadUsers();
+</script>
+</body>
+</html>
