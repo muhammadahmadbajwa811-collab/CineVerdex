@@ -162,7 +162,7 @@
 <script>
 // Redirect if already logged in
 if (isLoggedIn()) {
-  window.location.href = isAdmin() ? '/frontend/admin/dashboard.html' : '/frontend/index.html';
+  window.location.href = isAdmin() ? '/admin/dashboard.html' : '/index.html';
 }
 
 // Floating posters background
@@ -239,7 +239,7 @@ async function doLogin() {
     setTimeout(() => {
       const redirect = sessionStorage.getItem('cv_redirect');
       sessionStorage.removeItem('cv_redirect');
-      window.location.href = redirect || '/frontend/index.html';
+      window.location.href = redirect || '/index.html';
     }, 800);
   } else {
     showToast(res.message || 'Login failed.','error');
@@ -258,7 +258,7 @@ async function doRegister() {
   if (res.success) {
     setAuth(res.token, res.user);
     showToast('Account created! Welcome to CineVerdex 🎬','success');
-    setTimeout(() => window.location.href = '/frontend/index.html', 800);
+    setTimeout(() => window.location.href = '/index.html', 800);
   } else {
     showToast(res.message || 'Registration failed.','error');
   }
@@ -273,7 +273,7 @@ async function doAdminLogin() {
   if (res.success) {
     setAuth(res.token, res.user);
     showToast(`Welcome, Admin ${res.user.full_name}! ⚙️`,'success');
-    setTimeout(() => window.location.href = '/frontend/admin/dashboard.html', 800);
+    setTimeout(() => window.location.href = '/admin/dashboard.html', 800);
   } else {
     showToast(res.message || 'Admin login failed.','error');
   }
