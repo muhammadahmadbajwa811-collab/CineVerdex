@@ -21,7 +21,7 @@ async function apiFetch(endpoint, options = {}) {
   if (res.status === 401 || res.status === 403) {
     if (endpoint !== '/auth/login' && endpoint !== '/auth/admin/login') {
       clearAuth();
-      window.location.href = '/frontend/login.html';
+      window.location.href = '/login.html';
     }
   }
   return { ok: res.ok, status: res.status, ...data };
@@ -32,7 +32,7 @@ const Auth = {
   register:   (d)  => apiFetch('/auth/register',    { method: 'POST', body: JSON.stringify(d) }),
   login:      (d)  => apiFetch('/auth/login',        { method: 'POST', body: JSON.stringify(d) }),
   adminLogin: (d)  => apiFetch('/auth/admin/login',  { method: 'POST', body: JSON.stringify(d) }),
-  logout:     ()   => { clearAuth(); window.location.href = '/frontend/index.html'; }
+  logout:     ()   => { clearAuth(); window.location.href = '/index.html'; }
 };
 
 /* ─── Movies ────────────────────────────────────────────── */
@@ -176,7 +176,7 @@ function showToast(msg, type = 'info', duration = 3500) {
 function requireAuth() {
   if (!isLoggedIn()) {
     sessionStorage.setItem('cv_redirect', window.location.href);
-    window.location.href = '/frontend/login.html';
+    window.location.href = '/login.html';
     return false;
   }
   return true;
@@ -184,7 +184,7 @@ function requireAuth() {
 
 function requireAdmin() {
   if (!isLoggedIn() || !isAdmin()) {
-    window.location.href = '/frontend/login.html';
+    window.location.href = '/login.html';
     return false;
   }
   return true;
@@ -197,10 +197,10 @@ function buildNav(activePage = '') {
   if (!navEl) return;
 
   const links = [
-    { href: '/frontend/index.html',   label: 'Home'     },
-    { href: '/frontend/movies.html',  label: 'Movies'   },
-    { href: '/frontend/tvshows.html', label: 'TV Shows' },
-    { href: '/frontend/watchlist.html', label: 'Watchlist' },
+    { href: '/index.html',   label: 'Home'     },
+    { href: '/movies.html',  label: 'Movies'   },
+    { href: '/tvshows.html', label: 'TV Shows' },
+    { href: '/watchlist.html', label: 'Watchlist' },
   ];
 
   const linksHTML = links.map(l =>
@@ -216,18 +216,18 @@ function buildNav(activePage = '') {
          <span class="nav-user-name">${user.full_name || user.username}</span>
          ▾
          <div class="user-dropdown">
-           <a href="/frontend/profile.html">👤 My Profile</a>
-           <a href="/frontend/watchlist.html">📋 Watchlist</a>
-           ${isAdmin() ? '<a href="/frontend/admin/dashboard.html">⚙️ Admin Panel</a>' : ''}
+           <a href="/profile.html">👤 My Profile</a>
+           <a href="/watchlist.html">📋 Watchlist</a>
+           ${isAdmin() ? '<a href="/admin/dashboard.html">⚙️ Admin Panel</a>' : ''}
            <div class="divider"></div>
            <button onclick="Auth.logout()">🚪 Sign Out</button>
          </div>
        </div>`
-    : `<a href="/frontend/login.html"    class="btn-outline-gold">Sign In</a>
-       <a href="/frontend/register.html" class="btn btn-gold btn-sm">Join Free</a>`;
+    : `<a href="/login.html"    class="btn-outline-gold">Sign In</a>
+       <a href="/register.html" class="btn btn-gold btn-sm">Join Free</a>`;
 
   navEl.innerHTML = `
-    <a href="/frontend/index.html" class="nav-logo">CINE<span>VERDEX</span></a>
+    <a href="/index.html" class="nav-logo">CINE<span>VERDEX</span></a>
     <ul class="nav-links">${linksHTML}</ul>
     <div class="nav-search">
       <input type="text" placeholder="Search movies, shows..." id="global-search" autocomplete="off">
@@ -269,7 +269,7 @@ function buildNav(activePage = '') {
       clearTimeout(t);
       t = setTimeout(() => {
         const q = searchInput.value.trim();
-        if (q.length > 1) window.location.href = `/frontend/movies.html?search=${encodeURIComponent(q)}`;
+        if (q.length > 1) window.location.href = `/movies.html?search=${encodeURIComponent(q)}`;
       }, 700);
     });
   }
@@ -339,7 +339,7 @@ function renderNotifPanel(notifs = []) {
        </div>`
     : notifs.map(n => `
         <div class="notif-item ${n.is_read ? '' : 'unread'}"
-             onclick="markNotifRead(${n.notif_id}, this)${n.movie_id ? `;window.location.href='/frontend/movie-detail.html?id=${n.movie_id}'` : ''}">
+             onclick="markNotifRead(${n.notif_id}, this)${n.movie_id ? `;window.location.href='/movie-detail.html?id=${n.movie_id}'` : ''}">
           <div style="flex-shrink:0">
             ${n.movie_poster
               ? `<img src="${n.movie_poster}" alt=""
@@ -396,17 +396,17 @@ function buildFooter() {
       </div>
       <div class="footer-col">
         <h4>Discover</h4>
-        <a href="/frontend/movies.html">Movies</a>
-        <a href="/frontend/tvshows.html">TV Shows</a>
-        <a href="/frontend/movies.html?sort=avg_rating">Top Rated</a>
-        <a href="/frontend/movies.html?sort=release_date">New Releases</a>
+        <a href="/movies.html">Movies</a>
+        <a href="/tvshows.html">TV Shows</a>
+        <a href="/movies.html?sort=avg_rating">Top Rated</a>
+        <a href="/movies.html?sort=release_date">New Releases</a>
       </div>
       <div class="footer-col">
         <h4>Account</h4>
-        <a href="/frontend/profile.html">Profile</a>
-        <a href="/frontend/watchlist.html">Watchlist</a>
-        <a href="/frontend/login.html">Sign In</a>
-        <a href="/frontend/register.html">Register</a>
+        <a href="/profile.html">Profile</a>
+        <a href="/watchlist.html">Watchlist</a>
+        <a href="/login.html">Sign In</a>
+        <a href="/register.html">Register</a>
       </div>
       <div class="footer-col">
         <h4>CineVerdex</h4>
@@ -426,8 +426,8 @@ function buildFooter() {
 function movieCardHTML(m, type = 'movie') {
   const id       = type === 'movie' ? m.movie_id : m.show_id;
   const detailUrl = type === 'movie'
-    ? `/frontend/movie-detail.html?id=${id}`
-    : `/frontend/show-detail.html?id=${id}`;
+    ? `/movie-detail.html?id=${id}`
+    : `/show-detail.html?id=${id}`;
   const poster   = m.poster_url || 'https://via.placeholder.com/300x450/141414/C9A84C?text=No+Poster';
   const rating   = parseFloat(m.avg_rating || 0).toFixed(1);
   const year     = m.release_date ? new Date(m.release_date).getFullYear()
